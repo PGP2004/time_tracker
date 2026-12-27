@@ -4,6 +4,7 @@ import { addDays, dateStr, hourLabel, parseDate, shortDate } from "../time";
 import { Header, type View } from "./Header";
 import { HourList } from "./HourList";
 import { SlotPicker } from "./SlotPicker";
+import { Alert } from "./term";
 
 type DayViewProps = {
   /** The day shown. App keys this component by it, so state resets per day. */
@@ -203,18 +204,12 @@ export function DayView({
         view={view}
         onViewChange={onViewChange}
       >
-        {notice && (
-          <p role="alert" className="mt-2 text-[var(--red)]">
-            {notice}
-          </p>
-        )}
+        {notice && <Alert className="mt-2">{notice}</Alert>}
       </Header>
 
       {entriesError ? (
         <div className="mt-6">
-          <p role="alert" className="text-[var(--red)]">
-            Couldn't load your log.
-          </p>
+          <Alert>Couldn't load your log.</Alert>
           <button
             type="button"
             onClick={onRetry}

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { CATEGORY_MAX, NOTE_MAX, sameCategory } from "../../../shared/categories";
 import { fmt } from "../time";
+import { inputClass, NameForm, Prompt, TermButton } from "./term";
 
 type SlotPickerProps = {
   rootRef: RefObject<HTMLDivElement | null>;
@@ -73,8 +74,7 @@ export function SlotPicker({
     >
       <div className="flex items-center justify-between">
         <span>
-          <span className="text-[var(--dim)]">{"$ "}</span>
-          <span className="italic text-[var(--syn-purple)]">{"fill "}</span>
+          <Prompt cmd="fill" />
           <span className="text-[var(--syn-yellow)]">{selectionLabel}</span>
           {selectionCategory && (
             <span className="text-[var(--text)]">
@@ -116,32 +116,28 @@ export function SlotPicker({
               onNoteEnter();
             }
           }}
-          className="min-w-0 flex-1 resize-none overflow-hidden border-2 border-[var(--border)] bg-[var(--input)] px-2.5 py-2 text-[var(--syn-green)] outline-none placeholder:text-[var(--dim)] focus:border-[var(--accent)]"
+          className={`${inputClass} resize-none overflow-hidden text-[var(--syn-green)]`}
         />
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        <button
-          type="button"
+        <TermButton
           aria-expanded={categoriesOpen}
           onClick={() => {
             if (categoriesOpen) setCustomOpen(false);
             setCategoriesOpen(!categoriesOpen);
           }}
-          className={`inline-flex items-center border-2 border-[var(--border)] px-3 py-1.5 active:text-[var(--accent)] ${
-            categoriesOpen ? "text-[var(--accent)]" : "text-[var(--text)]"
-          }`}
+          className={`px-3 py-1.5 ${categoriesOpen ? "text-[var(--accent)]" : "text-[var(--text)]"}`}
         >
           {categoriesOpen ? "[hide categories]" : "[select category]"}
-        </button>
+        </TermButton>
         {selectionFilled && (
-          <button
-            type="button"
+          <TermButton
             aria-label={`Clear ${selectionLabel}`}
             onClick={onErase}
-            className="inline-flex items-center border-2 border-[var(--border)] px-3 py-1.5 text-[var(--text)] active:text-[var(--accent)]"
+            className="px-3 py-1.5 text-[var(--text)]"
           >
             [erase]
-          </button>
+          </TermButton>
         )}
       </div>
       {categoriesOpen && (
@@ -159,7 +155,7 @@ export function SlotPicker({
                   type="button"
                   aria-label={`Fill ${selectionLabel} with ${c}`}
                   onClick={() => onPick(c)}
-                  className="inline-flex items-center gap-2 border-2 bg-[var(--input)] px-3 py-1.5 text-[var(--text)] active:opacity-60"
+                  className="inline-flex items-center gap-2 border-2 bg-black px-3 py-1.5 text-[var(--text)] active:opacity-60"
                   style={{ borderColor: colorFor(c) }}
                 >
                   <span>{c}</span>
@@ -167,53 +163,37 @@ export function SlotPicker({
                 </button>
               );
             })}
-            <button
-              type="button"
+            <TermButton
               aria-expanded={customOpen}
               onClick={() => {
                 setCustomOpen(!customOpen);
                 setCustomError("");
               }}
-              className="inline-flex items-center border-2 border-[var(--border)] px-3 py-1.5 text-[var(--syn-green)] active:opacity-60"
+              className="px-3 py-1.5 text-[var(--syn-green)]"
             >
               [+ custom]
-            </button>
+            </TermButton>
           </div>
 
           {customOpen && (
-            <form
-              className="mt-1"
-              onSubmit={(e) => {
-                e.preventDefault();
-                submitCustom();
-              }}
-            >
-              <div className="flex gap-1.5">
-                <input
-                  maxLength={CATEGORY_MAX}
-                  value={customName}
-                  autoFocus
-                  aria-label="Custom category"
-                  placeholder="custom"
-                  onChange={(e) => {
-                    setCustomName(e.target.value);
-                    setCustomError("");
-                  }}
-                  className="min-w-0 flex-1 border-2 border-[var(--border)] bg-[var(--input)] px-2.5 py-2 text-[var(--accent)] outline-none placeholder:text-[var(--dim)] focus:border-[var(--accent)]"
-                />
-                <button
-                  type="submit"
-                  className="shrink-0 border-2 border-[var(--border)] bg-[var(--input)] px-4 py-2 text-[var(--syn-green)]"
-                >
-                  [fill]
-                </button>
-              </div>
-              {customError && (
-                <p role="alert" className="mt-1.5 text-[var(--red)]">
-                  {customError}
-                </p>
-              )}
-            </form>
+            <div className="mt-1">
+              <NameForm
+                value={customName}
+                onChange={(name) => {
+                  setCustomName(name);
+                  setCustomError("");
+                }}
+                onSubmit={submitCustom}
+                error={customError}
+                maxLength={CATEGORY_MAX}
+                placeholder="custom"
+                label="Custom category"
+                submitLabel="[fill]"
+                autoFocus
+                textClass="text-[var(--accent)]"
+                buttonTextClass="text-[var(--syn-green)]"
+              />
+            </div>
           )}
         </>
       )}

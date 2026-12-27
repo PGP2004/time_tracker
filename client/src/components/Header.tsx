@@ -71,8 +71,10 @@ export function Header({
   children,
 }: HeaderProps) {
   return (
-    <header className="sticky top-[calc(env(safe-area-inset-top)+0.75rem)] z-10 -mx-4 border-b-2 border-[var(--border)] bg-black px-4 pb-1.5 text-[17px] leading-[26px] sm:-mx-5 sm:px-5">
-      <div className="flex items-center gap-1 pt-2.5 sm:gap-2">
+    <header className="sticky top-[var(--header-top,calc(env(safe-area-inset-top)+0.75rem))] z-10 -mx-4 border-b-2 border-[var(--border)] bg-black px-4 pb-1.5 text-[17px] leading-[26px] sm:-mx-5 sm:px-5">
+      {/* Min height = top padding + a 2.5rem button, so the row is the
+          same height in settings, which has no [<] [>] arrows. */}
+      <div className="flex min-h-[calc(0.625rem+2.5rem)] items-center gap-1 pt-2.5 sm:gap-2">
         {onPrev && (
           <button
             type="button"

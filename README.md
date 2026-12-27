@@ -107,6 +107,7 @@ client/
     App.tsx               shell: view switch, day/month cursor, clock
     data.ts               RPC client + every query and mutation
     time.ts               date/hour formatting
+    panelLayout.ts        drag to move/resize the panel (saved locally)
     theme.css             Pixel Code font, syntax colors, animations
     components/
       Header.tsx          sticky top block + view toggle
@@ -116,6 +117,7 @@ client/
       CalendarView.tsx    month grid + drag range selection
       StatsBox.tsx        tqdm stats for the month / selected range
       SettingsView.tsx    swatch colors + add/delete types
+      term.tsx            shared $ prompt, [buttons], inputs, errors
     assets/               background.gif, fonts/
 server/
   index.ts                HTTP: static files + POST /actions
