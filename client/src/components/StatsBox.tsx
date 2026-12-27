@@ -44,14 +44,12 @@ export function StatsBox({
   }, [selection, byDay]);
 
   const isRange = !!selection && selection.start !== selection.end;
-  // "Dec 26", "Dec 20–26" (same month), or "Dec 20–Jan 2".
+  // "Dec 26", or "Dec 20–26" for a range (a selection stays in one month).
   const label = !selection
     ? monthName
     : !isRange
       ? shortDate(selection.start, year)
-      : selection.start.slice(0, 7) === selection.end.slice(0, 7)
-        ? `${shortDate(selection.start, year)}–${parseDate(selection.end).getDate()}`
-        : `${shortDate(selection.start, year)}–${shortDate(selection.end, year)}`;
+      : `${shortDate(selection.start, year)}–${parseDate(selection.end).getDate()}`;
 
   const barCells = useBarCells(stats.rows);
   // The total always sits right after the flag: "--month [total: 21h]".
@@ -190,7 +188,9 @@ function useBarCells(rows: { name: string; minutes: number }[]) {
     const observer = new ResizeObserver(measure);
     observer.observe(slot);
     return () => observer.disconnect();
-  }, [rows.length]);
+    // The measured row remounts when the list changes (its key is the
+    // top category), so re-attach whenever that row's identity changes.
+  }, [rows.length, rows[0]?.name]);
 
   const labelChars = Math.min(10, Math.max(0, ...rows.map((r) => r.name.length)));
   const rightChars = Math.max(0, ...rows.map((r) => fmtHours(r.minutes).length));

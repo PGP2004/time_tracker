@@ -19,6 +19,10 @@ function memoryStore(): Store {
         }
       }
     },
+    async usedCategories() {
+      const newestFirst = await this.entries();
+      return [...new Set(newestFirst.map((e) => e.category))];
+    },
     async colors() {
       return [...colors];
     },
@@ -62,5 +66,22 @@ describe("listCategories", () => {
 describe("validation", () => {
   test("rejects colors outside the swatches", async () => {
     await expect(actions.setCategoryColor.handle({ category: "Work", color: "#000" })).rejects.toThrow();
+  });
+});
+
+describe("setSlots", () => {
+  test("a name matching a type ignoring case uses that type's spelling", async () => {
+    await actions.setSlots.handle({ date: "2026-12-02", slots: [8], category: "work" });
+    const { entries } = await actions.listEntries.handle({});
+    expect(entries.find((e) => e.date === "2026-12-02")?.category).toBe("Work");
+  });
+
+  test("logging hours with a deleted type brings it back", async () => {
+    await actions.deleteCategory.handle({ category: "Read" });
+    expect((await actions.listCategories.handle({})).categories).not.toContain("Read");
+    await actions.setSlots.handle({ date: "2026-12-03", slots: [8], category: "read" });
+    expect((await actions.listCategories.handle({})).categories).toContain("Read");
+    const { entries } = await actions.listEntries.handle({});
+    expect(entries.find((e) => e.date === "2026-12-03")?.category).toBe("Read");
   });
 });

@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type MouseEvent,
   type PointerEvent,
 } from "react";
@@ -89,7 +90,17 @@ function loadLayout(): Layout {
   return parsed.success ? clampPosition(parsed.data) : DEFAULT_LAYOUT;
 }
 
-const isDesktop = () => window.matchMedia("(min-width: 640px)").matches;
+// Moving and resizing are desktop-only; on smaller screens the panel
+// just fills the screen, whatever layout was saved.
+const desktopQuery = window.matchMedia("(min-width: 640px)");
+const useIsDesktop = () =>
+  useSyncExternalStore(
+    (onChange) => {
+      desktopQuery.addEventListener("change", onChange);
+      return () => desktopQuery.removeEventListener("change", onChange);
+    },
+    () => desktopQuery.matches,
+  );
 
 // Where each resize handle sits, which edges it drags, and its cursor.
 const HANDLES: { edges: Edge[]; className: string }[] = [
@@ -104,6 +115,7 @@ const HANDLES: { edges: Edge[]; className: string }[] = [
 ];
 
 export function usePanelLayout() {
+  const desktop = useIsDesktop();
   const [layout, setLayout] = useState(loadLayout);
   const frameRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -142,7 +154,7 @@ export function usePanelLayout() {
   // up here too, so this is the one place a drag is applied.
   const frameProps = {
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      if (e.button === 0 && isDesktop() && onHeader(e)) {
+      if (e.button === 0 && desktop && onHeader(e)) {
         startDrag(e, (d, dx, dy) => ({ ...d.start, x: d.start.x + dx, y: d.start.y + dy }));
       }
     },
@@ -153,7 +165,7 @@ export function usePanelLayout() {
     onPointerUp: endDrag,
     onPointerCancel: endDrag,
     onDoubleClick: (e: MouseEvent<HTMLElement>) => {
-      if (isDesktop() && onHeader(e)) setLayout((l) => ({ ...l, x: 0, y: 0 }));
+      if (desktop && onHeader(e)) setLayout((l) => ({ ...l, x: 0, y: 0 }));
     },
   };
 
@@ -179,14 +191,13 @@ export function usePanelLayout() {
     },
   }));
 
-  const fixedHeight = layout.height !== null;
+  const fixedHeight = desktop && layout.height !== null;
 
   return {
     frameRef,
-    style: {
-      maxWidth: layout.width,
-      transform: `translate(${layout.x}px, ${layout.y}px)`,
-    },
+    style: desktop
+      ? { maxWidth: layout.width, transform: `translate(${layout.x}px, ${layout.y}px)` }
+      : undefined,
     frameStyle: fixedHeight ? { height: layout.height ?? undefined } : undefined,
     frameProps,
     resizeHandles,

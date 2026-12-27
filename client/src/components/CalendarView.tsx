@@ -87,13 +87,15 @@ export function CalendarView({
 
       <div
         ref={split.boxRef}
-        className={`mt-4 flex flex-col border-2 border-[var(--box)] bg-black ${
+        // No fill of its own: the weekday row and day cells are solid
+        // black, so the cells without days show the panel's faint sky.
+        className={`mt-4 flex flex-col border-2 border-[var(--box)] ${
           split.height === null ? "group-data-[fill]/panel:flex-1" : "shrink-0"
         }`}
         style={split.height === null ? undefined : { height: split.height }}
       >
         <div
-          className="grid grid-cols-7 border-b-2 border-[var(--border)]"
+          className="grid grid-cols-7 border-b-2 border-[var(--border)] bg-black"
           aria-hidden
         >
           {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
@@ -184,7 +186,7 @@ export function CalendarView({
                   // click only fires here for keyboard/AT (detail 0).
                   if (e.detail === 0) tapDay(day, e.shiftKey);
                 }}
-                className={`relative flex ${cellShape} flex-col group-data-[fill]/panel:aspect-auto border-b-2 border-r-2 border-[var(--border)] px-0.5 py-1 text-left transition-colors duration-100 focus-visible:z-20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--syn-yellow)] sm:p-1.5 ${
+                className={`relative flex ${cellShape} flex-col bg-black group-data-[fill]/panel:aspect-auto border-b-2 border-r-2 border-[var(--border)] px-0.5 py-1 text-left transition-colors duration-100 focus-visible:z-20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--syn-yellow)] sm:p-1.5 ${
                   // Selected days sit above neighbors so the outline shows.
                   inSelection ? "z-10" : ""
                 }`}

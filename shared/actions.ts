@@ -47,6 +47,8 @@ export interface Store {
     slots: number[],
     fill: { category: string; note: string } | null,
   ): Promise<void>;
+  /** Categories that appear in the log, most recently used first. */
+  usedCategories(): Promise<string[]>;
   colors(): Promise<CategoryColor[]>;
   setColor(category: string, color: string): Promise<void>;
   states(): Promise<CategoryState[]>;
@@ -69,6 +71,17 @@ export function makeActions(store: Store) {
   const findState = async (category: string) =>
     (await store.states()).find((s) => sameCategory(s.category, category));
 
+  /**
+   * The spelling a category already has (built-in, in the log, or
+   * added/deleted in settings), matched case-insensitively, or `name`
+   * itself if it's new — so "work" never becomes a second Work.
+   */
+  const knownSpelling = async (name: string) => {
+    const [used, states] = await Promise.all([store.usedCategories(), store.states()]);
+    const known = [...DEFAULT_CATEGORIES, ...used, ...states.map((s) => s.category)];
+    return known.find((c) => sameCategory(c, name)) ?? name;
+  };
+
   return {
     listEntries: action(noArgs, async () => ({ entries: await store.entries() })),
 
@@ -81,7 +94,15 @@ export function makeActions(store: Store) {
         note: z.string().trim().max(NOTE_MAX).default(""),
       }),
       async ({ date, slots, category, note }) => {
-        await store.replaceSlots(date, [...new Set(slots)], category ? { category, note } : null);
+        const hours = [...new Set(slots)];
+        if (!category) {
+          await store.replaceSlots(date, hours, null);
+          return { ok: true };
+        }
+        const name = await knownSpelling(category);
+        // Logging hours with a deleted type brings it back.
+        if ((await findState(name))?.state === "hidden") await store.setState(name, null);
+        await store.replaceSlots(date, hours, { category: name, note });
         return { ok: true };
       },
     ),
@@ -104,10 +125,9 @@ export function makeActions(store: Store) {
      * colors and logged hours keep lining up.
      */
     listCategories: action(noArgs, async () => {
-      const [states, entries] = await Promise.all([store.states(), store.entries()]);
+      const [states, used] = await Promise.all([store.states(), store.usedCategories()]);
       const hidden = states.filter((s) => s.state === "hidden").map((s) => s.category);
       const added = states.filter((s) => s.state === "added").map((s) => s.category);
-      const used = entries.map((e) => e.category);
       const categories: string[] = [];
       for (const name of [...DEFAULT_CATEGORIES, ...used, ...added]) {
         const seen = [...categories, ...hidden].some((c) => sameCategory(c, name));

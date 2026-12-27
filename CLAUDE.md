@@ -22,7 +22,7 @@ bun test            # unit tests
 ```
 
 Verify changes with `bun run typecheck`, `bun test`, and by running
-`bun run dev` and exercising the UI / `POST /actions`. Pure logic
+`bun run dev` and exercising the UI. Pure logic
 (`day.ts`, `tqdmBar`, the action rules) should get a test.
 
 ## Hard rules
@@ -45,7 +45,9 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
   No timezone conversion, no UTC dates. `parseDate` appends
   `T00:00:00` on purpose.
 - **Category identity is case-insensitive**; the first-seen
-  spelling wins so colors and logged hours keep lining up.
+  spelling wins so colors and logged hours keep lining up. `setSlots`
+  maps a typed name to its existing spelling (`knownSpelling`), and
+  logging hours with a deleted type un-deletes it.
   Deleting a type only hides it (`category_state.hidden`) — its
   hours stay, and re-adding the name restores it.
 
@@ -158,6 +160,12 @@ through `handle(raw)`, which validates its input.
 ## Gotchas
 
 - Optimistic updates roll back on error and surface the action's
-  error message — keep new mutations on that pattern.
+  error message, and only the last overlapping save refetches
+  (`optimistic()` in data.ts) — keep new mutations on that pattern.
+- `useAuth` clears the whole query cache whenever the signed-in
+  person changes, inside the auth callback (before React renders the
+  new state). Don't move that into an effect.
+- New database functions: `security invoker`, `search_path = ''`,
+  and execute granted to `authenticated` only.
 - Supabase returns at most 1000 rows per request; `supabaseStore`
   pages through entries. Keep any new list reads paged.

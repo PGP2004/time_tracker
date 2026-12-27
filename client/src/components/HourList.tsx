@@ -13,7 +13,7 @@ type HourListProps = {
   onTapHour: (hour: number, extend: boolean) => void;
   /** Resolved category color (user's settings choice or default). */
   colorFor: (category: string) => string;
-  /** Row elements by hour, so App can scroll the selection into view. */
+  /** Row elements by hour, so DayView can scroll the selection into view. */
   rowRefs: RefObject<Map<number, HTMLButtonElement>>;
   /** The inline picker, rendered under the selected segment. */
   picker: ReactNode;
@@ -36,7 +36,7 @@ export function HourList({
   picker,
 }: HourListProps) {
   return (
-    <div aria-label={`Hours of ${date}`} className="mt-4 flex flex-col gap-1.5 group-data-[fill]/panel:flex-1">
+    <div role="group" aria-label={`Hours of ${date}`} className="mt-4 flex flex-col gap-1.5 group-data-[fill]/panel:flex-1">
       {segments.map((seg) => {
         const selected = pickerOpen && seg.start >= selStart && seg.end <= selEnd;
         const isNow = isToday && currentHour >= seg.start && currentHour <= seg.end;

@@ -1,5 +1,5 @@
-// All server state: calls to the actions, the queries and their cache
-// keys, and the mutations. Components get data and actions from these
+// All backend state: calls to the actions, the queries and their cache
+// keys, the mutations, and sign-in. Components get data and actions from these
 // hooks and never touch the backend or cache directly.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -49,7 +49,7 @@ type ColorsData = { colors: { category: string; color: string }[] };
 
 /**
  * Optimistic-update handlers for a mutation: apply `update` to the
- * cached data at once, roll back and report the server's message on
+ * cached data at once, roll back and report the error message on
  * error, and refetch either way.
  */
 function optimistic<T, V>(
@@ -59,6 +59,9 @@ function optimistic<T, V>(
   onError: (message: string) => void,
 ) {
   return {
+    // Shared by every mutation of this data, so overlapping saves can
+    // tell whether they're the last one still running (see onSettled).
+    mutationKey: key,
     onMutate: async (vars: V) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<T>(key);
@@ -69,7 +72,13 @@ function optimistic<T, V>(
       if (context?.previous) queryClient.setQueryData(key, context.previous);
       onError(err.message);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    // Refetch once the last overlapping save finishes; refetching
+    // earlier could briefly undo a later save's optimistic update.
+    onSettled: async () => {
+      if (queryClient.isMutating({ mutationKey: key }) === 1) {
+        await queryClient.invalidateQueries({ queryKey: key });
+      }
+    },
   };
 }
 
@@ -98,7 +107,7 @@ export function useColorFor(): (category: string) => string {
   );
 }
 
-/** Activity types on offer, in picker order (built by the server). */
+/** Activity types on offer, in picker order (see listCategories). */
 export function useCategories(): string[] {
   const { data } = useQuery({
     queryKey: keys.categories,
@@ -203,12 +212,23 @@ export type Auth =
 
 /** Who's signed in. Supabase remembers the session in the browser. */
 export function useAuth(): Auth {
+  const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    let userId: string | null | undefined;
+    const update = (next: Session | null) => {
+      // Whenever the signed-in person changes — logging out, an expired
+      // session, a switch in another tab — drop everything cached before
+      // rendering for the new state, so nobody sees someone else's log.
+      const nextId = next?.user.id ?? null;
+      if (userId !== undefined && nextId !== userId) queryClient.clear();
+      userId = nextId;
+      setSession(next);
+    };
+    void supabase.auth.getSession().then(({ data }) => update(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => update(next));
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [queryClient]);
   if (session === undefined) return { status: "loading" };
   return session
     ? { status: "signedIn", email: session.user.email ?? "" }
@@ -225,11 +245,7 @@ export async function signIn(mode: "login" | "signup", email: string, password: 
   if (!data.session) throw new Error("Check your email to confirm, then log in.");
 }
 
-/** Log out and forget the previous person's cached data. */
-export function useSignOut() {
-  const queryClient = useQueryClient();
-  return async () => {
-    await supabase.auth.signOut();
-    queryClient.clear();
-  };
+/** Log out (useAuth then drops the cached data). */
+export async function signOut() {
+  await supabase.auth.signOut();
 }

@@ -4,7 +4,7 @@ import {
   COLOR_SWATCHES,
   sameCategory,
 } from "../../../shared/categories";
-import { useAddCategory, useDeleteCategory, useSetCategoryColor, useSignOut } from "../data";
+import { signOut, useAddCategory, useDeleteCategory, useSetCategoryColor } from "../data";
 import { Header, type View } from "./Header";
 import { Alert, NameForm, Prompt, TermButton } from "./term";
 
@@ -171,7 +171,6 @@ export function SettingsView({
 
 /** `$ account you@x [log out]`. */
 function AccountLine({ email }: { email: string }) {
-  const signOut = useSignOut();
   return (
     <div className="mt-5 border-t-2 border-[var(--border)] pt-3">
       <p className="flex items-baseline gap-2">

@@ -73,6 +73,12 @@ function TimeLog({ email }: { email: string }) {
 
   const [view, setView] = useState<View>("day");
   const [date, setDate] = useState(today);
+  // At midnight, someone looking at today moves on to the new today.
+  const [lastToday, setLastToday] = useState(today);
+  if (today !== lastToday) {
+    setLastToday(today);
+    if (date === lastToday) setDate(today);
+  }
   const [monthCursor, setMonthCursor] = useState(() => ({
     year: now.getFullYear(),
     month: now.getMonth(),

@@ -5,6 +5,7 @@
 // shared schemas rather than trusted.
 
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import { colorSchema, entrySchema, stateSchema, type Store } from "../../shared/actions";
 
 /** Supabase caps a response at 1000 rows, so long logs come in pages. */
@@ -40,6 +41,12 @@ export function supabaseStore(db: SupabaseClient): Store {
         p_note: fill?.note ?? "",
       });
       check(error);
+    },
+
+    async usedCategories() {
+      const { data, error } = await db.rpc("used_categories");
+      check(error);
+      return z.array(z.string()).parse(data ?? []);
     },
 
     async colors() {
