@@ -19,24 +19,21 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   process.exit(1);
 }
 
-type AnyAction = { input: z.ZodType; run: (args: never) => unknown };
-const actionTable: Record<string, AnyAction> = actions;
+const actionTable: Record<string, { handle: (raw: unknown) => unknown }> = actions;
+const requestBody = z.object({ action: z.string(), args: z.unknown().optional() });
 
 async function handleAction(request: Request): Promise<Response> {
-  let body: { action?: unknown; args?: unknown };
-  try {
-    body = (await request.json()) as typeof body;
-  } catch {
-    return Response.json({ message: "Expected a JSON body." }, { status: 400 });
+  const body = requestBody.safeParse(await request.json().catch(() => undefined));
+  if (!body.success) {
+    return Response.json({ message: "Expected { action, args } as JSON." }, { status: 400 });
   }
-  const name = String(body.action);
-  const handler = Object.hasOwn(actionTable, name) ? actionTable[name] : undefined;
+  const { action, args = {} } = body.data;
+  const handler = Object.hasOwn(actionTable, action) ? actionTable[action] : undefined;
   if (!handler) {
-    return Response.json({ message: `Unknown action: ${name}` }, { status: 404 });
+    return Response.json({ message: `Unknown action: ${action}` }, { status: 404 });
   }
   try {
-    const args = handler.input.parse(body.args ?? {});
-    return Response.json(handler.run(args as never));
+    return Response.json(handler.handle(args));
   } catch (error) {
     const message =
       error instanceof z.ZodError

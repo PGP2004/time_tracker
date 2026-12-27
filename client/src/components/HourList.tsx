@@ -1,4 +1,4 @@
-import { Fragment, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { Fragment, type ReactNode, type RefObject } from "react";
 import { hourLabel } from "../time";
 import type { Segment } from "../day";
 
@@ -74,13 +74,11 @@ export function HourList({
                 ? "min-h-11 py-1.5"
                 : `h-7 min-h-7 ${selected ? "border-[var(--accent)]" : "border-[var(--border)]"}`
             }`}
-            style={
-              {
-                "--hours": seg.end - seg.start + 1,
-                borderColor: color,
-                boxShadow: color && selected ? `inset 0 0 0 3px ${color}` : undefined,
-              } as CSSProperties
-            }
+            style={{
+              "--hours": seg.end - seg.start + 1,
+              borderColor: color,
+              boxShadow: color && selected ? `inset 0 0 0 3px ${color}` : undefined,
+            }}
           >
             <span aria-hidden className="flex w-3 shrink-0 items-center justify-center">
               {selected ? ">" : ""}

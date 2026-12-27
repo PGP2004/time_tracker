@@ -58,7 +58,7 @@ describe("selection", () => {
     expect(s).toMatchObject({ start: 11, end: 11, open: false, note: "" });
   });
 
-  test("a mixed selection has no category, so Enter won't overwrite it", () => {
+  test("a mixed selection has no category, so the picker starts with none chosen", () => {
     const mixed = tap(tap(initialSelection(0), 9), 11);
     expect(describeSelection(mixed, slots).category).toBeNull();
     const work = tap(initialSelection(0), 9);

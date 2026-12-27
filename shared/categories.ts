@@ -16,11 +16,9 @@ export const DEFAULT_CATEGORIES = [
   "Exercise",
 ] as const;
 
-// The discrete swatches offered in settings — no color wheel.
-// Just ten, in the Gemini/Antigravity terminal-neon spirit: bright
-// enough to glow as a box border on black, none so dark or pale
-// that it gets hard to look at. The six category defaults are all
-// in here. The server accepts exactly these values.
+// The ten swatches offered in settings (no color wheel): terminal
+// neon, bright enough to glow as a box border on black, none too
+// dark or pale. The server accepts exactly these values.
 export const COLOR_SWATCHES = [
   { name: "red", color: "#f94543" },
   { name: "orange", color: "#ff8a3d" },
@@ -57,9 +55,9 @@ const PALETTE = Object.values(DEFAULT_COLORS);
 
 /** Default color: the built-in's own, or a stable hash into the palette. */
 export function categoryColor(category: string): string {
-  if (Object.hasOwn(DEFAULT_COLORS, category)) {
-    return DEFAULT_COLORS[category as keyof typeof DEFAULT_COLORS];
-  }
+  const defaults: Partial<Record<string, SwatchColor>> = DEFAULT_COLORS;
+  const own = Object.hasOwn(defaults, category) ? defaults[category] : undefined;
+  if (own) return own;
   let hash = 0;
   for (const ch of category) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return PALETTE[hash % PALETTE.length] ?? DEFAULT_COLORS.Work;

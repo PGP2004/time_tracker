@@ -45,7 +45,6 @@ function ViewToggle({
 type HeaderProps = {
   /** The `<h1>` for the current day or month. */
   title: ReactNode;
-  titleGapClass?: string;
   /** Prev/next arrows; settings leaves them out entirely. */
   prevLabel?: string;
   nextLabel?: string;
@@ -58,10 +57,9 @@ type HeaderProps = {
 };
 
 // Sticky top block shared by all views, a bit bigger than the
-// listing text: `[<] > Today Dec 26 [>]` over `[day] calendar settings`.
+// listing text: `Today Dec 26      [<] [>]` over `[day] calendar settings`.
 export function Header({
   title,
-  titleGapClass = "gap-1.5",
   prevLabel,
   nextLabel,
   onPrev,
@@ -75,31 +73,16 @@ export function Header({
       {/* Min height = top padding + a 2.5rem button, so the row is the
           same height in settings, which has no [<] [>] arrows. */}
       <div className="flex min-h-[calc(0.625rem+2.5rem)] items-center gap-1 pt-2.5 sm:gap-2">
-        {onPrev && (
-          <button
-            type="button"
-            aria-label={prevLabel}
-            onClick={onPrev}
-            className={navButtonClass}
-          >
-            {"[<]"}
-          </button>
-        )}
-        <div className={`flex min-w-0 flex-1 items-baseline ${titleGapClass}`}>
-          <span aria-hidden className="italic">
-            {">"}
-          </span>
-          {title}
-        </div>
-        {onNext && (
-          <button
-            type="button"
-            aria-label={nextLabel}
-            onClick={onNext}
-            className={navButtonClass}
-          >
-            {"[>]"}
-          </button>
+        <div className="flex min-w-0 flex-1 items-baseline">{title}</div>
+        {onPrev && onNext && (
+          <div className="flex shrink-0 items-center gap-1">
+            <button type="button" aria-label={prevLabel} onClick={onPrev} className={navButtonClass}>
+              {"[<]"}
+            </button>
+            <button type="button" aria-label={nextLabel} onClick={onNext} className={navButtonClass}>
+              {"[>]"}
+            </button>
+          </div>
         )}
       </div>
       <ViewToggle view={view} onViewChange={onViewChange} />
