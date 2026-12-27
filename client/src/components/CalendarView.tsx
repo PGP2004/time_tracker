@@ -87,15 +87,13 @@ export function CalendarView({
 
       <div
         ref={split.boxRef}
-        // No fill of its own: the weekday row and day cells are solid
-        // black, so the cells without days show the panel's faint sky.
-        className={`mt-4 flex flex-col border-2 border-[var(--box)] ${
-          split.height === null ? "group-data-[fill]/panel:flex-1" : "shrink-0"
+        className={`mt-4 flex flex-col border-2 border-[var(--box)] bg-black ${
+          split.height === null ? "group-data-[fill]/panel:flex-[2]" : "shrink-0"
         }`}
         style={split.height === null ? undefined : { height: split.height }}
       >
         <div
-          className="grid grid-cols-7 border-b-2 border-[var(--border)] bg-black"
+          className="grid grid-cols-7 border-b-2 border-[var(--border)]"
           aria-hidden
         >
           {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
@@ -186,7 +184,7 @@ export function CalendarView({
                   // click only fires here for keyboard/AT (detail 0).
                   if (e.detail === 0) tapDay(day, e.shiftKey);
                 }}
-                className={`relative flex ${cellShape} flex-col bg-black group-data-[fill]/panel:aspect-auto border-b-2 border-r-2 border-[var(--border)] px-0.5 py-1 text-left transition-colors duration-100 focus-visible:z-20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--syn-yellow)] sm:p-1.5 ${
+                className={`relative flex ${cellShape} flex-col group-data-[fill]/panel:aspect-auto border-b-2 border-r-2 border-[var(--border)] px-0.5 py-1 text-left transition-colors duration-100 focus-visible:z-20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--syn-yellow)] sm:p-1.5 ${
                   // Selected days sit above neighbors so the outline shows.
                   inSelection ? "z-10" : ""
                 }`}
@@ -245,15 +243,19 @@ export function CalendarView({
         <div className="h-0.5 w-full bg-[var(--border)] opacity-30 group-hover:bg-[var(--accent)] group-hover:opacity-100" />
       </div>
 
-      <StatsBox
-        fillRest={split.height !== null}
-        byDay={byDay}
-        selection={selection}
-        year={year}
-        monthName={monthName}
-        colorFor={colorFor}
-        onShowMonth={clearSelection}
-      />
+      {/* With a set panel height, the calendar gets two thirds of the free
+          space and this area one third, so the calendar doesn't resize as
+          the stats rows change; the box itself stays tight to its rows. */}
+      <div className={split.height === null ? "group-data-[fill]/panel:flex-1" : undefined}>
+        <StatsBox
+          byDay={byDay}
+          selection={selection}
+          year={year}
+          monthName={monthName}
+          colorFor={colorFor}
+          onShowMonth={clearSelection}
+        />
+      </div>
     </>
   );
 }

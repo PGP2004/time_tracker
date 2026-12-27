@@ -83,17 +83,16 @@ export function DayView({
     return () => window.removeEventListener("keydown", onKey);
   }, [sel.open]);
 
-  // Keep the focused hour in view: centered on open, nudged after that.
+  // Keep the focused hour in view (instantly on open, smoothly after).
   const rowRefs = useRef(new Map<number, HTMLButtonElement>());
   const pickerRef = useRef<HTMLDivElement>(null);
   const firstScroll = useRef(true);
   useEffect(() => {
     const row = rowRefs.current.get(sel.focus);
     if (!row) return;
-    row.scrollIntoView({
-      block: firstScroll.current ? "center" : "nearest",
-      behavior: firstScroll.current ? "auto" : "smooth",
-    });
+    // "nearest" scrolls only if the hour is off screen, so opening the
+    // day view doesn't jump the page when the hour is already visible.
+    row.scrollIntoView({ block: "nearest", behavior: firstScroll.current ? "auto" : "smooth" });
     firstScroll.current = false;
   }, [sel.focus]);
 

@@ -56,8 +56,10 @@ type HeaderProps = {
   children?: ReactNode;
 };
 
-// Sticky top block shared by all views, a bit bigger than the
-// listing text: `Today Dec 26      [<] [>]` over `[day] calendar settings`.
+// Sticky top box shared by all views (bordered like the other boxes),
+// a bit bigger than the listing text: `Today Dec 26      [<] [>]` over
+// `[day] calendar settings`. Solid black, so rows scrolling under it
+// stay hidden.
 export function Header({
   title,
   prevLabel,
@@ -69,7 +71,7 @@ export function Header({
   children,
 }: HeaderProps) {
   return (
-    <header className="sticky top-[var(--header-top,calc(env(safe-area-inset-top)+0.75rem))] z-10 -mx-4 border-b-2 border-[var(--border)] bg-black px-4 pb-1.5 text-[17px] leading-[26px] sm:-mx-5 sm:px-5">
+    <header className="sticky top-[var(--header-top,calc(env(safe-area-inset-top)+0.75rem))] z-10 mt-4 border-2 border-[var(--box)] bg-black px-4 pb-1.5 text-[17px] leading-[26px]">
       {/* Min height = top padding + a 2.5rem button, so the row is the
           same height in settings, which has no [<] [>] arrows. */}
       <div className="flex min-h-[calc(0.625rem+2.5rem)] items-center gap-1 pt-2.5 sm:gap-2">

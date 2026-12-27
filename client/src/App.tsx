@@ -29,11 +29,9 @@ export function App() {
         className="relative z-10 mx-auto w-full px-3 pb-4 pt-[env(safe-area-inset-top)] sm:px-4"
         style={panel.style}
       >
-        {/* The panel is mostly-opaque black, so the night sky shows faintly
-            in its empty space; the boxes inside stay solid black. */}
         <div
           ref={panel.frameRef}
-          className="relative mt-3 border-2 border-[var(--box)] bg-black/80 sm:[&_header]:cursor-move sm:[&_header_button]:cursor-pointer"
+          className="relative mt-3 border-2 border-[var(--box)] bg-black sm:[&_header]:cursor-move sm:[&_header_button]:cursor-pointer"
           style={panel.frameStyle}
           {...panel.frameProps}
         >
