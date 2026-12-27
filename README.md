@@ -47,6 +47,7 @@ bun run dev        # build + serve
 bun run build      # build the client into client/dist/
 bun run start      # serve the existing build (no rebuild)
 bun run typecheck  # typecheck client and server
+bun test           # unit tests (day logic, stats bars, server actions)
 ```
 
 ### Environment variables
@@ -107,6 +108,7 @@ client/
     App.tsx               shell: view switch, day/month cursor, clock
     data.ts               RPC client + every query and mutation
     time.ts               date/hour formatting
+    day.ts                hours, blocks, and the selection rules (pure)
     panelLayout.ts        drag to move/resize the panel (saved locally)
     theme.css             Pixel Code font, syntax colors, animations
     components/
@@ -139,10 +141,10 @@ Three tables:
   hours; re-adding restores it with its original spelling. Category
   matching is case-insensitive throughout.
 
-Actions: `listEntries`, `setSlots` (fill/clear whole hours — what
-the UI uses), `addEntry` / `updateEntry` / `deleteEntry` (row-level),
-`listCategoryColors`, `setCategoryColor`, `listCategoryState`,
-`addCategory`, `deleteCategory`.
+Actions: `listEntries`, `setSlots` (fill/clear whole hours),
+`listCategories` (the picker's type list, built from defaults, the log,
+and settings), `listCategoryColors`, `setCategoryColor`, `addCategory`,
+`deleteCategory`.
 
 ## Credits
 

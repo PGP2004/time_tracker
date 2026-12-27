@@ -176,17 +176,19 @@ function useBarCells(rows: { name: string; minutes: number }[], total: number) {
 }
 
 // Filled cells, one partial cell for the remainder, dashes for the
-// rest — "▉▉▉▉▌------". Pixel Code has no █, so a full cell is ▉
-// and partials step in sixths, all in-font and mono-width.
-const PARTIALS = ["", "▎", "▍", "▌", "▊", "▉"];
+// rest — "▉▉▉▉▌------". Pixel Code has no █, so a full cell is ▉,
+// and the partials are the four block glyphs narrower than it, so a
+// cell fills in fifths. Exported for tests.
+const PARTIALS = ["", "▎", "▍", "▌", "▊"];
+const STEPS = PARTIALS.length;
 
-function tqdmBar(fraction: number, cells: number): { filled: string; empty: string } {
-  const sixths = Math.min(
-    cells * 6,
-    Math.max(fraction > 0 ? 1 : 0, Math.round(fraction * cells * 6)),
+export function tqdmBar(fraction: number, cells: number): { filled: string; empty: string } {
+  const steps = Math.min(
+    cells * STEPS,
+    Math.max(fraction > 0 ? 1 : 0, Math.round(fraction * cells * STEPS)),
   );
-  const full = Math.floor(sixths / 6);
-  const partial = PARTIALS[sixths % 6] ?? "";
+  const full = Math.floor(steps / STEPS);
+  const partial = PARTIALS[steps % STEPS] ?? "";
   const used = full + (partial ? 1 : 0);
   return {
     filled: "▉".repeat(full) + partial,

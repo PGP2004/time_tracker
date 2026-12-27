@@ -17,10 +17,12 @@ bun run dev         # build client + serve on :3000 (127.0.0.1)
 bun run start       # serve existing client/dist
 bun run build       # client build only
 bun run typecheck   # client + server, strict
+bun test            # unit tests
 ```
 
-There are no tests. Verify changes with `bun run typecheck` and by
-running `bun run dev` and exercising the UI / `POST /actions`.
+Verify changes with `bun run typecheck`, `bun test`, and by running
+`bun run dev` and exercising the UI / `POST /actions`. Pure logic
+(`day.ts`, `tqdmBar`, server actions) should get a test.
 
 ## Hard rules
 
@@ -97,13 +99,14 @@ running `bun run dev` and exercising the UI / `POST /actions`.
 - `client/src/App.tsx` — shell only: view, day/month cursor, clock.
 - `client/src/data.ts` — RPC client, queries, mutations, and the
   shared `optimistic()` helper. All cache access goes through here.
-- `client/src/components/DayView.tsx` — day state: hour selection,
-  block snapping (block helpers live at the bottom), picker open,
-  optimistic `setSlots`. Keyed by date in App, so state resets per day.
+- `client/src/day.ts` — pure day logic: slots, blocks, and the
+  selection reducer (tap/stretch/close/advance). Tested in `day.test.ts`.
+- `client/src/components/DayView.tsx` — wires the selection reducer,
+  the picker, and `setSlots`. Keyed by date in App, so state resets per day.
 - `client/src/components/SlotPicker.tsx` — owns its own toggles and
   custom-type form; DayView owns the note draft and the selection.
-- `client/src/components/CalendarView.tsx` — month grid, drag/tap
-  range selection. `StatsBox.tsx` — stats aggregation + tqdm bars.
+- `client/src/components/CalendarView.tsx` — month grid; the
+  `useDayRangeSelection` hook at the bottom owns tap/drag selection. `StatsBox.tsx` — stats aggregation + tqdm bars.
 - `client/src/components/{Header,HourList,SettingsView}.tsx`.
 - `client/src/components/term.tsx` — shared terminal pieces: `Prompt`
   (`$ cmd`), `TermButton`, `inputClass`, `Alert`, `NameForm`. Use these

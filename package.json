@@ -6,7 +6,8 @@
     "dev": "bun run build && bun server/index.ts",
     "start": "bun server/index.ts",
     "build": "bun client/build.mjs",
-    "typecheck": "bun x tsc --noEmit -p client/tsconfig.json && bun x tsc --noEmit -p server/tsconfig.json"
+    "typecheck": "bun x tsc --noEmit -p client/tsconfig.json && bun x tsc --noEmit -p server/tsconfig.json",
+    "test": "bun test"
   },
   "dependencies": {
     "@tanstack/react-query": "5.100.10",
