@@ -12,11 +12,7 @@ import {
 import type { z } from "zod";
 // Type-only, so no server code (bun:sqlite etc.) reaches the bundle.
 import type { Actions, Entry } from "../../server/actions";
-import {
-  DEFAULT_CATEGORIES,
-  categoryColor,
-  type SwatchColor,
-} from "../../shared/categories";
+import { categoryColor, type SwatchColor } from "../../shared/categories";
 
 export type { Entry };
 
@@ -53,7 +49,7 @@ const api = new Proxy({} as Api, {
 const keys = {
   entries: ["entries"],
   colors: ["categoryColors"],
-  categoryState: ["categoryState"],
+  categories: ["categories"],
 } as const;
 
 type EntriesData = { entries: Entry[] };
@@ -110,41 +106,13 @@ export function useColorFor(): (category: string) => string {
   );
 }
 
-/**
- * Activity types on offer: defaults, custom ones already used in the
- * log (most recently used first), and types added in settings —
- * minus any deleted in settings. Deleting only hides a type; its
- * hours stay. The first-seen spelling wins dedupe so colors and
- * entries keep lining up.
- */
-export function useCategories(entries: Entry[]): string[] {
+/** Activity types on offer, in picker order (built by the server). */
+export function useCategories(): string[] {
   const { data } = useQuery({
-    queryKey: keys.categoryState,
-    queryFn: () => api.listCategoryState({}),
+    queryKey: keys.categories,
+    queryFn: () => api.listCategories({}),
   });
-  return useMemo(() => {
-    const states = data?.states ?? [];
-    const hidden = new Set(
-      states.filter((s) => s.state === "hidden").map((s) => s.category.toLowerCase()),
-    );
-    const added = states.filter((s) => s.state === "added").map((s) => s.category);
-    const defaults: readonly string[] = DEFAULT_CATEGORIES;
-    const custom: string[] = [];
-    for (const e of entries) {
-      if (!defaults.includes(e.category) && !custom.includes(e.category)) {
-        custom.push(e.category);
-      }
-    }
-    const seen = new Set<string>();
-    const merged: string[] = [];
-    for (const name of [...defaults, ...custom.slice(0, 10), ...added]) {
-      const key = name.toLowerCase();
-      if (seen.has(key) || hidden.has(key)) continue;
-      seen.add(key);
-      merged.push(name);
-    }
-    return merged;
-  }, [entries, data]);
+  return data?.categories ?? [];
 }
 
 type SetSlotsVars = {
@@ -159,29 +127,36 @@ let tempId = 0;
 /** Fill (category) or clear (null) whole hours of a day, optimistically. */
 export function useSetSlots(onError: (message: string) => void) {
   const queryClient = useQueryClient();
+  const handlers = optimistic<EntriesData, SetSlotsVars>(
+    queryClient,
+    keys.entries,
+    (old, vars) => {
+      const kept = (old?.entries ?? []).filter(
+        (e) => !(e.date === vars.date && e.slot !== null && vars.slots.includes(e.slot)),
+      );
+      const category = vars.category;
+      if (!category) return { entries: kept };
+      const added = vars.slots.map((slot) => ({
+        id: --tempId,
+        date: vars.date,
+        category,
+        minutes: 60,
+        note: vars.note,
+        slot,
+      }));
+      return { entries: [...kept, ...added] };
+    },
+    onError,
+  );
   return useMutation({
     mutationFn: (vars: SetSlotsVars) => api.setSlots(vars),
-    ...optimistic<EntriesData, SetSlotsVars>(
-      queryClient,
-      keys.entries,
-      (old, vars) => {
-        const kept = (old?.entries ?? []).filter(
-          (e) => !(e.date === vars.date && e.slot !== null && vars.slots.includes(e.slot)),
-        );
-        const category = vars.category;
-        if (!category) return { entries: kept };
-        const added = vars.slots.map((slot) => ({
-          id: --tempId,
-          date: vars.date,
-          category,
-          minutes: 60,
-          note: vars.note,
-          slot,
-        }));
-        return { entries: [...kept, ...added] };
-      },
-      onError,
-    ),
+    ...handlers,
+    // A new custom type, or a type's last hour erased, changes the list.
+    onSettled: () =>
+      Promise.all([
+        handlers.onSettled(),
+        queryClient.invalidateQueries({ queryKey: keys.categories }),
+      ]),
   });
 }
 
@@ -214,7 +189,7 @@ export function useAddCategory(handlers: {
     mutationFn: (category: string) => api.addCategory({ category }),
     onSuccess: handlers.onSuccess,
     onError: (err) => handlers.onError(err.message),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.categoryState }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.categories }),
   });
 }
 
@@ -223,6 +198,6 @@ export function useDeleteCategory(onError: (message: string) => void) {
   return useMutation({
     mutationFn: (category: string) => api.deleteCategory({ category }),
     onError: (err) => onError(err.message),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.categoryState }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.categories }),
   });
 }

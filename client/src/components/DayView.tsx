@@ -1,6 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useSetSlots, type Entry } from "../data";
-import { addDays, dateStr, hourLabel, parseDate, shortDate } from "../time";
+import {
+  buildSegments,
+  describeSelection,
+  firstEmptySlot,
+  initialSelection,
+  selectionReducer,
+  slotsForDay,
+} from "../day";
+import { addDays, dateStr, parseDate, shortDate } from "../time";
 import { Header, type View } from "./Header";
 import { HourList } from "./HourList";
 import { SlotPicker } from "./SlotPicker";
@@ -21,9 +29,7 @@ type DayViewProps = {
 };
 
 // One day as a list of hour blocks, plus the hour selection and the
-// inline picker that fills it. Selection is a continuous range of
-// hours that always snaps to whole blocks: tap one hour (or block)
-// to select it, tap another to stretch across everything between.
+// inline picker that fills it. The selection rules live in day.ts.
 export function DayView({
   date,
   now,
@@ -42,17 +48,10 @@ export function DayView({
   const segments = useMemo(() => buildSegments(slots), [slots]);
 
   // Opens on the current hour for today, the first empty hour otherwise.
-  const [initialSlot] = useState(() =>
-    date === today ? currentHour : firstEmptySlot(slots, currentHour),
+  const [sel, dispatch] = useReducer(selectionReducer, null, () =>
+    initialSelection(date === today ? currentHour : firstEmptySlot(slots, currentHour)),
   );
-  const [selStart, setSelStart] = useState(initialSlot);
-  const [selEnd, setSelEnd] = useState(initialSlot);
-  const [focusSlot, setFocusSlot] = useState(initialSlot);
-  // True after tapping a single hour/block: the next tap on a
-  // different hour stretches the selection instead of moving it.
-  const [anchored, setAnchored] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [noteDraft, setNoteDraft] = useState("");
+  const selection = describeSelection(sel, slots);
   const [notice, setNotice] = useState("");
   const setSlots = useSetSlots(setNotice);
 
@@ -64,125 +63,64 @@ export function DayView({
     return totals;
   }, [entries, date]);
 
-  const selectedSlots = Array.from({ length: selEnd - selStart + 1 }, (_, i) => selStart + i);
-  const selectionLabel =
-    selStart === selEnd
-      ? hourLabel(selStart)
-      : `${hourLabel(selStart)}–${hourLabel(selEnd + 1)} (${selEnd - selStart + 1}h)`;
-  const selectionFilled = selectedSlots.some((s) => slots.has(s));
-  const firstCategory = slots.get(selStart)?.category;
-  const selectionCategory =
-    firstCategory && selectedSlots.every((s) => slots.get(s)?.category === firstCategory)
-      ? firstCategory
-      : null;
-
-  function closePicker() {
-    setPickerOpen(false);
-    setNoteDraft("");
-    setAnchored(false);
-  }
-
-  function selectRange(start: number, end: number) {
-    setSelStart(start);
-    setSelEnd(end);
-  }
-
   function applyToSelected(category: string | null) {
     setNotice("");
     setSlots.mutate({
       date,
-      slots: selectedSlots,
+      slots: selection.hours,
       category,
-      note: category ? noteDraft.trim() : "",
+      note: category ? sel.note.trim() : "",
     });
-    // Move on to the next hour, ready for the next fill.
-    const next = Math.min(23, selEnd + 1);
-    selectRange(next, next);
-    setFocusSlot(next);
-    closePicker();
-  }
-
-  function tapHour(hour: number, extend: boolean) {
-    const [blockStart, blockEnd] = blockAt(segments, hour);
-    const insideSelection = hour >= selStart && hour <= selEnd;
-    // Stretch outward to block bounds on both ends.
-    const stretchTo = () => {
-      selectRange(
-        blockAt(segments, Math.min(selStart, blockStart))[0],
-        blockAt(segments, Math.max(selEnd, blockEnd))[1],
-      );
-      setAnchored(false);
-    };
-    const selectBlock = () => {
-      setNoteDraft(slots.get(blockStart)?.note ?? "");
-      selectRange(blockStart, blockEnd);
-      setAnchored(true);
-    };
-    if (!pickerOpen) {
-      if (extend && !insideSelection) {
-        setNoteDraft(slots.get(selStart)?.note ?? "");
-        stretchTo();
-      } else {
-        selectBlock();
-      }
-      setPickerOpen(true);
-    } else if ((anchored || extend) && !insideSelection) {
-      stretchTo();
-    } else if (anchored && insideSelection) {
-      closePicker();
-    } else {
-      selectBlock();
-    }
-    setFocusSlot(hour);
+    dispatch({ type: "advance" });
   }
 
   useEffect(() => {
-    if (!pickerOpen) return;
+    if (!sel.open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closePicker();
+      if (e.key === "Escape") dispatch({ type: "close" });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pickerOpen]);
+  }, [sel.open]);
 
   // Keep the focused hour in view: centered on open, nudged after that.
   const rowRefs = useRef(new Map<number, HTMLButtonElement>());
   const pickerRef = useRef<HTMLDivElement>(null);
   const firstScroll = useRef(true);
   useEffect(() => {
-    const row = rowRefs.current.get(focusSlot);
+    const row = rowRefs.current.get(sel.focus);
     if (!row) return;
     row.scrollIntoView({
       block: firstScroll.current ? "center" : "nearest",
       behavior: firstScroll.current ? "auto" : "smooth",
     });
     firstScroll.current = false;
-  }, [focusSlot]);
+  }, [sel.focus]);
 
   useEffect(() => {
-    if (!pickerOpen) return;
+    if (!sel.open) return;
     pickerRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [pickerOpen, selStart, selEnd]);
+  }, [sel.open, sel.start, sel.end]);
 
-  const picker = pickerOpen ? (
+  const picker = sel.open ? (
     <SlotPicker
       rootRef={pickerRef}
-      selectionLabel={selectionLabel}
-      selectionCategory={selectionCategory}
-      selectionFilled={selectionFilled}
-      noteDraft={noteDraft}
-      onNoteChange={setNoteDraft}
+      selectionLabel={selection.label}
+      selectionCategory={selection.category}
+      selectionFilled={selection.filled}
+      noteDraft={sel.note}
+      onNoteChange={(note) => dispatch({ type: "note", note })}
       onNoteEnter={() => {
-        // Re-save the hour's existing category with the edited note.
-        const existing = slots.get(selStart)?.category;
-        if (existing) applyToSelected(existing);
+        // Re-save the selection's category with the edited note — only
+        // when it's all one category, so a mixed range isn't overwritten.
+        if (selection.category) applyToSelected(selection.category);
       }}
       allCategories={allCategories}
       colorFor={colorFor}
       dayTotals={dayTotals}
       onPick={applyToSelected}
       onErase={() => applyToSelected(null)}
-      onClose={closePicker}
+      onClose={() => dispatch({ type: "close" })}
     />
   ) : null;
 
@@ -224,10 +162,10 @@ export function DayView({
           segments={segments}
           isToday={date === today}
           currentHour={currentHour}
-          pickerOpen={pickerOpen}
-          selStart={selStart}
-          selEnd={selEnd}
-          onTapHour={tapHour}
+          pickerOpen={sel.open}
+          selStart={sel.start}
+          selEnd={sel.end}
+          onTapHour={(hour, extend) => dispatch({ type: "tap", hour, extend, segments, slots })}
           colorFor={colorFor}
           rowRefs={rowRefs}
           picker={picker}
@@ -235,52 +173,4 @@ export function DayView({
       )}
     </>
   );
-}
-
-// --- Hour slots and blocks ---------------------------------------
-// A block is a run of consecutive hours with the same category and
-// note. It is the unit the day view shows and selects, so a block is
-// never cut in half.
-
-/** One row of the day list: a filled block, or a single empty hour. */
-export type Segment = { start: number; end: number; entry: Entry | null };
-
-function slotsForDay(entries: Entry[], date: string): Map<number, Entry> {
-  const map = new Map<number, Entry>();
-  for (const e of entries) {
-    if (e.date === date && e.slot !== null) map.set(e.slot, e);
-  }
-  return map;
-}
-
-function buildSegments(slots: Map<number, Entry>): Segment[] {
-  const segs: Segment[] = [];
-  let hour = 0;
-  while (hour < 24) {
-    const entry = slots.get(hour) ?? null;
-    let end = hour;
-    if (entry) {
-      while (end + 1 < 24) {
-        const next = slots.get(end + 1);
-        if (!next || next.category !== entry.category || next.note !== entry.note) break;
-        end++;
-      }
-    }
-    segs.push({ start: hour, end, entry });
-    hour = end + 1;
-  }
-  return segs;
-}
-
-/** The [start, end] hours of the block containing `hour`. */
-function blockAt(segments: Segment[], hour: number): [number, number] {
-  const seg = segments.find((s) => hour >= s.start && hour <= s.end);
-  return seg ? [seg.start, seg.end] : [hour, hour];
-}
-
-function firstEmptySlot(slots: Map<number, Entry>, fallback: number): number {
-  for (let hour = 0; hour < 24; hour++) {
-    if (!slots.has(hour)) return hour;
-  }
-  return fallback;
 }

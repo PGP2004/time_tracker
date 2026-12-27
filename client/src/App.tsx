@@ -13,7 +13,7 @@ import { dateStr, parseDate } from "./time";
 export function App() {
   const { entries, error, refetch } = useEntries();
   const colorFor = useColorFor();
-  const allCategories = useCategories(entries);
+  const allCategories = useCategories();
 
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {

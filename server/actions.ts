@@ -66,18 +66,6 @@ const dateField = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date.");
 const categoryName = (emptyMessage?: string) =>
   z.string().trim().min(1, emptyMessage).max(CATEGORY_MAX);
 const categoryField = categoryName();
-const noteField = z.string().trim().max(NOTE_MAX).default("");
-
-const entryInput = z.object({
-  date: dateField,
-  category: categoryName("Pick or type a category."),
-  minutes: z
-    .number()
-    .int("Use whole minutes.")
-    .min(1, "Time has to be at least 1 minute.")
-    .max(1440, "That's more than a day — split it into two rows."),
-  note: noteField,
-});
 
 function categoryStates(): CategoryStateRow[] {
   return db
@@ -109,37 +97,13 @@ export const actions = {
       .all(),
   })),
 
-  addEntry: action(entryInput, (input) => {
-    const row = db
-      .query<Entry, [string, string, number, string, number]>(
-        `INSERT INTO time_entries (date, category, minutes, note, created_at)
-         VALUES (?, ?, ?, ?, ?)
-         RETURNING id, date, category, minutes, slot, note`,
-      )
-      .get(input.date, input.category, input.minutes, input.note, Date.now());
-    if (!row) throw new Error("Couldn't add that row. Try again.");
-    return { entry: row };
-  }),
-
-  updateEntry: action(
-    entryInput.extend({ id: z.number().int().positive() }),
-    (input) => {
-      db.run(
-        `UPDATE time_entries SET date = ?, category = ?, minutes = ?, note = ?
-         WHERE id = ?`,
-        [input.date, input.category, input.minutes, input.note, input.id],
-      );
-      return { ok: true };
-    },
-  ),
-
   /** Fill (category set) or clear (category null) whole hours of a day. */
   setSlots: action(
     z.object({
       date: dateField,
       slots: z.array(z.number().int().min(0).max(23)).min(1).max(24),
       category: categoryField.nullable(),
-      note: noteField,
+      note: z.string().trim().max(NOTE_MAX).default(""),
     }),
     (input) => {
       const slots = [...new Set(input.slots)];
@@ -159,14 +123,6 @@ export const actions = {
           }
         }
       })();
-      return { ok: true };
-    },
-  ),
-
-  deleteEntry: action(
-    z.object({ id: z.number().int().positive() }),
-    ({ id }) => {
-      db.run("DELETE FROM time_entries WHERE id = ?", [id]);
       return { ok: true };
     },
   ),
@@ -191,7 +147,31 @@ export const actions = {
     },
   ),
 
-  listCategoryState: action(noArgs, () => ({ states: categoryStates() })),
+  /**
+   * Activity types on offer, in picker order: the built-ins, then
+   * custom types from the log (most recently used first), then types
+   * added in settings — minus any deleted in settings. Deleting only
+   * hides a type; its hours stay. The first-seen spelling wins, so
+   * colors and logged hours keep lining up.
+   */
+  listCategories: action(noArgs, () => {
+    const states = categoryStates();
+    const hidden = states.filter((s) => s.state === "hidden").map((s) => s.category);
+    const added = states.filter((s) => s.state === "added").map((s) => s.category);
+    const used = db
+      .query<{ category: string }, []>(
+        `SELECT category FROM time_entries
+         GROUP BY category ORDER BY MAX(date) DESC, MAX(id) DESC`,
+      )
+      .all()
+      .map((r) => r.category);
+    const categories: string[] = [];
+    for (const name of [...DEFAULT_CATEGORIES, ...used, ...added]) {
+      const seen = [...categories, ...hidden].some((c) => sameCategory(c, name));
+      if (!seen) categories.push(name);
+    }
+    return { categories };
+  }),
 
   addCategory: action(
     z.object({ category: categoryName("Type a category first.") }),
