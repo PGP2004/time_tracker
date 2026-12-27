@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode, type RefObject } from "react";
-import { hourLabel, type Segment } from "../lib/time";
+import { hourLabel } from "../time";
+import type { Segment } from "./DayView";
 
 type HourListProps = {
   date: string;

@@ -1,40 +1,30 @@
-import type { RefObject } from "react";
-import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
-import type { Actions } from "../../../server/src/actions";
-import { fmt } from "../lib/time";
-
-const FIELDS = actionFields<typeof Actions>();
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { CATEGORY_MAX, NOTE_MAX, sameCategory } from "../../../shared/categories";
+import { fmt } from "../time";
 
 type SlotPickerProps = {
   rootRef: RefObject<HTMLDivElement | null>;
   /** e.g. "4p" or "9a–3p (6h)" */
   selectionLabel: string;
+  /** The selection's category, when the whole selection shares one. */
   selectionCategory: string | null;
   selectionFilled: boolean;
   noteDraft: string;
   onNoteChange: (note: string) => void;
   /** Enter in the note field: re-save with the existing category. */
   onNoteEnter: () => void;
-  categoriesOpen: boolean;
-  onToggleCategories: () => void;
   allCategories: string[];
-  /** Resolved category color (user's settings choice or default). */
   colorFor: (category: string) => string;
+  /** Minutes per category already logged on this day. */
   dayTotals: Map<string, number>;
   onPick: (category: string) => void;
   onErase: () => void;
-  customOpen: boolean;
-  onToggleCustom: () => void;
-  customName: string;
-  onCustomNameChange: (name: string) => void;
-  customError: string;
-  onSubmitCustom: () => void;
   onClose: () => void;
 };
 
-// Category selection and note entry live in an inline terminal
-// block inside the listing, right under the selected hour —
-// no separate popup. The [select category] flow stays inside it.
+// The inline `$ fill …` block under the selected hour. It opens
+// compact (selection, note, [select category]); the category list
+// and the custom-type form only drop down on request.
 export function SlotPicker({
   rootRef,
   selectionLabel,
@@ -43,21 +33,37 @@ export function SlotPicker({
   noteDraft,
   onNoteChange,
   onNoteEnter,
-  categoriesOpen,
-  onToggleCategories,
   allCategories,
   colorFor,
   dayTotals,
   onPick,
   onErase,
-  customOpen,
-  onToggleCustom,
-  customName,
-  onCustomNameChange,
-  customError,
-  onSubmitCustom,
   onClose,
 }: SlotPickerProps) {
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customName, setCustomName] = useState("");
+  const [customError, setCustomError] = useState("");
+
+  // Grow the note box to fit its text.
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = noteRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [noteDraft]);
+
+  function submitCustom() {
+    const name = customName.trim();
+    if (!name) {
+      setCustomError("Type a category first.");
+      return;
+    }
+    // Reuse the existing spelling if this category already exists.
+    onPick(allCategories.find((c) => sameCategory(c, name)) ?? name);
+  }
+
   return (
     <div
       ref={rootRef}
@@ -76,8 +82,6 @@ export function SlotPicker({
               {selectionCategory}
             </span>
           )}
-          {/* Blinking block cursor on the active fill command,
-              waiting for a category/note to complete it. */}
           <span
             aria-hidden
             className="term-cursor ml-2 inline-block h-4 w-2 align-[-2px] bg-[var(--accent)]"
@@ -92,33 +96,39 @@ export function SlotPicker({
           ✕
         </button>
       </div>
-      <div className="mt-1 flex items-center gap-2">
-        <span aria-hidden className="shrink-0 italic text-[var(--syn-purple)]">
+      <div className="mt-1 flex items-start gap-2">
+        <span aria-hidden className="shrink-0 pt-2.5 italic text-[var(--syn-purple)]">
           {">"}
         </span>
-        <input
-          {...FIELDS.setSlots.note}
+        {/* Wraps and grows with the note. Enter saves; Shift+Enter
+            adds a line. */}
+        <textarea
+          ref={noteRef}
+          rows={1}
+          maxLength={NOTE_MAX}
           value={noteDraft}
           aria-label="Note"
           placeholder="note"
           onChange={(e) => onNoteChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") onNoteEnter();
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              onNoteEnter();
+            }
           }}
-          className="min-w-0 flex-1 border-2 border-[var(--border)] bg-[var(--input)] px-2.5 py-2 text-[var(--syn-green)] outline-none placeholder:text-[var(--dim)] focus:border-[var(--accent)]"
+          className="min-w-0 flex-1 resize-none overflow-hidden border-2 border-[var(--border)] bg-[var(--input)] px-2.5 py-2 text-[var(--syn-green)] outline-none placeholder:text-[var(--dim)] focus:border-[var(--accent)]"
         />
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {/* Plain normal text; blue only while clicked, or while
-            [select category] is the selected/open one. */}
         <button
           type="button"
           aria-expanded={categoriesOpen}
-          onClick={onToggleCategories}
+          onClick={() => {
+            if (categoriesOpen) setCustomOpen(false);
+            setCategoriesOpen(!categoriesOpen);
+          }}
           className={`inline-flex items-center border-2 border-[var(--border)] px-3 py-1.5 active:text-[var(--accent)] ${
-            categoriesOpen
-              ? "text-[var(--accent)]"
-              : "text-[var(--text)]"
+            categoriesOpen ? "text-[var(--accent)]" : "text-[var(--text)]"
           }`}
         >
           {categoriesOpen ? "[hide categories]" : "[select category]"}
@@ -141,27 +151,29 @@ export function SlotPicker({
             role="group"
             aria-label="What did you do"
           >
-            {allCategories.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={`Fill ${selectionLabel} with ${c}`}
-                onClick={() => onPick(c)}
-                className="inline-flex items-center gap-2 border-2 bg-[var(--input)] px-3 py-1.5 text-[var(--text)] active:opacity-60"
-                style={{ borderColor: colorFor(c) }}
-              >
-                <span>{c}</span>
-                {(dayTotals.get(c) ?? 0) > 0 && (
-                  <span className="text-[var(--dim)]">
-                    {fmt(dayTotals.get(c) ?? 0)}
-                  </span>
-                )}
-              </button>
-            ))}
+            {allCategories.map((c) => {
+              const logged = dayTotals.get(c) ?? 0;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`Fill ${selectionLabel} with ${c}`}
+                  onClick={() => onPick(c)}
+                  className="inline-flex items-center gap-2 border-2 bg-[var(--input)] px-3 py-1.5 text-[var(--text)] active:opacity-60"
+                  style={{ borderColor: colorFor(c) }}
+                >
+                  <span>{c}</span>
+                  {logged > 0 && <span className="text-[var(--dim)]">{fmt(logged)}</span>}
+                </button>
+              );
+            })}
             <button
               type="button"
               aria-expanded={customOpen}
-              onClick={onToggleCustom}
+              onClick={() => {
+                setCustomOpen(!customOpen);
+                setCustomError("");
+              }}
               className="inline-flex items-center border-2 border-[var(--border)] px-3 py-1.5 text-[var(--syn-green)] active:opacity-60"
             >
               [+ custom]
@@ -173,17 +185,20 @@ export function SlotPicker({
               className="mt-1"
               onSubmit={(e) => {
                 e.preventDefault();
-                onSubmitCustom();
+                submitCustom();
               }}
             >
               <div className="flex gap-1.5">
                 <input
-                  {...FIELDS.setSlots.category}
+                  maxLength={CATEGORY_MAX}
                   value={customName}
                   autoFocus
                   aria-label="Custom category"
                   placeholder="custom"
-                  onChange={(e) => onCustomNameChange(e.target.value)}
+                  onChange={(e) => {
+                    setCustomName(e.target.value);
+                    setCustomError("");
+                  }}
                   className="min-w-0 flex-1 border-2 border-[var(--border)] bg-[var(--input)] px-2.5 py-2 text-[var(--accent)] outline-none placeholder:text-[var(--dim)] focus:border-[var(--accent)]"
                 />
                 <button

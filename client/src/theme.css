@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "tailwindcss-safe-area";
 
 /* Pixel Code (PixelCode) by qwerasd205 — the actual font from
    https://github.com/qwerasd205/PixelCode , SIL OFL 1.1 (license
@@ -67,30 +66,17 @@
 :root {
   color-scheme: dark;
   --bg: #000000;
-  --surface: #000000;
-  --surface-2: #000000;
   --input: #000000;
   --text: #d6deeb;
   --dim: #8b9bb4;
   --border: rgba(195, 208, 228, 0.8);
   --box: rgba(225, 235, 250, 0.95);
   --accent: #82aaff;
-  --on-accent: #000000;
   --syn-purple: #c792ea;
   --syn-yellow: #ecc48d;
   --syn-green: #addb67;
   --red: #f78c6c;
-  --radius: 0px;
-  --space-surface: var(--surface);
-  --space-surface-alt: var(--surface-2);
-  --space-muted: var(--dim);
-  --space-border: var(--border);
-  --space-accent: var(--accent);
 }
-
-/* The backdrop is the animated pixel night-sky gif in
-   assets/background.gif (see PixelSpaceBackground.tsx) — no CSS
-   art behind the panel anymore. */
 
 /* Blinking block cursor on the active `$ fill …` command in the
    picker, like a terminal waiting for the command to complete. */
@@ -113,8 +99,7 @@
     min-height: 2.5rem;
   }
   html,
-  body,
-  .hatch-space-root[data-hatch-space-root] {
+  body {
     font-family: var(--font-sans);
   }
   /* Controls don't inherit the page font on their own in every
