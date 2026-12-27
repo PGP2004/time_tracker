@@ -1,6 +1,5 @@
-# Builds the hosted version and publishes it to GitHub Pages on every
-# push to main. SUPABASE_URL and SUPABASE_ANON_KEY are repository
-# variables (public values; row level security protects the data).
+# Builds the site and publishes it to GitHub Pages on every push to
+# main (after the typecheck and tests pass).
 name: Deploy to GitHub Pages
 
 on:
@@ -28,10 +27,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun test
-      - run: bun run build:hosted
-        env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      - run: bun run build
       - uses: actions/upload-pages-artifact@v3
         with:
           path: client/dist

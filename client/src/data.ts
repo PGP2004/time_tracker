@@ -13,52 +13,29 @@ import type { Session } from "@supabase/supabase-js";
 import type { z } from "zod";
 import { errorMessage, type Actions, type Entry } from "../../shared/actions";
 import { categoryColor, type SwatchColor } from "../../shared/categories";
-import { hostedActions, supabase } from "./hosted";
+import { actions, supabase } from "./supabase";
 
 export type { Entry };
 
 type Result<K extends keyof Actions> = Awaited<ReturnType<Actions[K]["run"]>>;
 
 /**
- * Calls an action and resolves with its result, or throws an Error
- * with a user-facing message. Hosted builds run the action right here
- * against Supabase; otherwise it's a POST to your server's /actions.
+ * Runs an action for the signed-in person and resolves with its result,
+ * or throws an Error with a user-facing message.
  */
 async function call<K extends keyof Actions>(
   action: K,
   args: z.input<Actions[K]["input"]>,
 ): Promise<Result<K>> {
-  if (hostedActions) {
-    const handler: { handle: (raw: unknown) => Promise<unknown> } = hostedActions[action];
-    try {
-      return narrow<K>(await handler.handle(args));
-    } catch (error) {
-      throw new Error(errorMessage(error));
-    }
+  const handler: { handle: (raw: unknown) => Promise<unknown> } = actions[action];
+  try {
+    // The one cast on the client: this is action K's own handler, so
+    // its result has K's result shape (TypeScript can't follow a
+    // generic key through the lookup above).
+    return (await handler.handle(args)) as Result<K>;
+  } catch (error) {
+    throw new Error(errorMessage(error));
   }
-  const res = await fetch("./actions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, args }),
-  });
-  const body: unknown = await res.json().catch(() => null);
-  if (!res.ok) {
-    const message =
-      body && typeof body === "object" && "message" in body
-        ? String(body.message)
-        : `Request failed (${res.status}).`;
-    throw new Error(message);
-  }
-  return narrow<K>(body);
-}
-
-/**
- * The one cast on the client: the value came from action `K`'s own
- * handler (directly, or as JSON from our server), so it has that
- * handler's result shape.
- */
-function narrow<K extends keyof Actions>(result: unknown): Result<K> {
-  return result as Result<K>;
 }
 
 const keys = {
@@ -217,11 +194,9 @@ export function useDeleteCategory(onError: (message: string) => void) {
   });
 }
 
-// --- Accounts (hosted build only) -------------------------------------
+// --- Accounts ---------------------------------------------------------
 
 export type Auth =
-  /** Your own server: no accounts. */
-  | { status: "local" }
   | { status: "loading" }
   | { status: "signedOut" }
   | { status: "signedIn"; email: string };
@@ -230,12 +205,10 @@ export type Auth =
 export function useAuth(): Auth {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   useEffect(() => {
-    if (!supabase) return;
     void supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => data.subscription.unsubscribe();
   }, []);
-  if (!supabase) return { status: "local" };
   if (session === undefined) return { status: "loading" };
   return session
     ? { status: "signedIn", email: session.user.email ?? "" }
@@ -244,7 +217,6 @@ export function useAuth(): Auth {
 
 /** Log in, or create an account; throws with a user-facing message. */
 export async function signIn(mode: "login" | "signup", email: string, password: string) {
-  if (!supabase) return;
   const { data, error } =
     mode === "login"
       ? await supabase.auth.signInWithPassword({ email, password })
@@ -257,7 +229,7 @@ export async function signIn(mode: "login" | "signup", email: string, password: 
 export function useSignOut() {
   const queryClient = useQueryClient();
   return async () => {
-    await supabase?.auth.signOut();
+    await supabase.auth.signOut();
     queryClient.clear();
   };
 }

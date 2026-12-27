@@ -11,15 +11,15 @@ import { Alert, NameForm, Prompt, TermButton } from "./term";
 type SettingsViewProps = {
   allCategories: string[];
   colorFor: (category: string) => string;
-  /** The signed-in email (hosted build), or null on your own server. */
-  account: string | null;
+  /** The signed-in email. */
+  account: string;
   view: View;
   onViewChange: (view: View) => void;
 };
 
 // Pick each activity type's box color from the ten swatches, and add
 // or delete types. Deleting only hides a type — its logged hours
-// stay, and re-adding the name brings it back. Hosted: the account.
+// stay, and re-adding the name brings it back. Last, the account.
 export function SettingsView({
   allCategories,
   colorFor,
@@ -163,13 +163,13 @@ export function SettingsView({
             />
           </div>
         </div>
-        {account !== null && <AccountLine email={account} />}
+        <AccountLine email={account} />
       </div>
     </>
   );
 }
 
-/** `$ account you@x [log out]` (hosted build). */
+/** `$ account you@x [log out]`. */
 function AccountLine({ email }: { email: string }) {
   const signOut = useSignOut();
   return (

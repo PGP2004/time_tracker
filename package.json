@@ -3,12 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun run build && bun server/index.ts",
-    "start": "bun server/index.ts",
+    "dev": "bun run build && bun client/serve.ts",
     "build": "bun client/build.mjs",
-    "typecheck": "bun x tsc --noEmit -p client/tsconfig.json && bun x tsc --noEmit -p server/tsconfig.json",
-    "test": "bun test",
-    "build:hosted": "bun client/build.mjs --hosted"
+    "typecheck": "bun x tsc --noEmit -p client/tsconfig.json",
+    "test": "bun test"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.121.0",

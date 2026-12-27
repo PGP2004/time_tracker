@@ -1,9 +1,41 @@
 import { describe, expect, test } from "bun:test";
-import { sqliteStore } from "../server/store";
-import { makeActions } from "./actions";
+import { makeActions, type CategoryColor, type CategoryState, type Entry, type Store } from "./actions";
 
-// The shared rules, run against a throwaway in-memory SQLite store.
-const actions = makeActions(sqliteStore(":memory:"));
+/** A plain in-memory Store, so the rules are tested without a database. */
+function memoryStore(): Store {
+  let entries: Entry[] = [];
+  let colors: CategoryColor[] = [];
+  let states: CategoryState[] = [];
+  let nextId = 1;
+  return {
+    async entries() {
+      return [...entries].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    },
+    async replaceSlots(date, slots, fill) {
+      entries = entries.filter((e) => !(e.date === date && e.slot !== null && slots.includes(e.slot)));
+      if (fill) {
+        for (const slot of slots) {
+          entries.push({ id: nextId++, date, slot, minutes: 60, ...fill });
+        }
+      }
+    },
+    async colors() {
+      return [...colors];
+    },
+    async setColor(category, color) {
+      colors = [...colors.filter((c) => c.category !== category), { category, color }];
+    },
+    async states() {
+      return [...states];
+    },
+    async setState(category, state) {
+      states = states.filter((s) => s.category !== category);
+      if (state) states.push({ category, state });
+    },
+  };
+}
+
+const actions = makeActions(memoryStore());
 
 describe("listCategories", () => {
   test("keeps every custom type, not just the 10 most recent", async () => {

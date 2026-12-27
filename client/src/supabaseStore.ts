@@ -1,4 +1,4 @@
-// The Supabase store for the hosted version: each signed-in person's
+// The Supabase store: each signed-in person's
 // log lives in Supabase, and row level security (see
 // supabase/migrations) limits every query to their own rows, so this
 // code never filters by user. Rows coming back are validated with the

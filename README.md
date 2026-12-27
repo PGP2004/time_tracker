@@ -24,76 +24,45 @@ range), pick a category, add a note. Three views, switched with
 On desktop the panel can be moved (drag the header) and resized
 (drag any edge or corner); it remembers its size and position.
 
-Two ways to use it, from one codebase:
-
-- **Hosted** at <https://pgp2004.github.io/time_tracker/>: sign up
-  with an email and password; your log is saved to your account
-  (Supabase) and follows you to any device.
-- **Your own server**: run it locally with Bun and a SQLite file
-  (below).
+Live at <https://pgp2004.github.io/time_tracker/>: sign up with an
+email and password, and your log is saved to your account (Supabase),
+so it follows you to any device.
 
 Working on it with Claude Code? `CLAUDE.md` has the project context
 and invariants.
 
-## Run it
+## Develop
 
 Needs [Bun](https://bun.sh) 1.3 or newer
 (`curl -fsSL https://bun.sh/install | bash`).
 
 ```sh
 bun install
-bun run dev        # build the client, then serve it
+bun run dev        # build, then preview at http://localhost:3000
+bun run build      # build the static site into client/dist/
+bun run typecheck
+bun test           # unit tests (day logic, stats bars, action rules)
 ```
 
-Then open <http://localhost:3000>. Your log lives in
-`time-log.local.db` (created on first run, gitignored).
+The local preview talks to the same Supabase project as the live
+site, so log in with your real account.
 
-The server binds to `127.0.0.1` only — the action endpoint has no
-auth, so it is deliberately not reachable from other devices on
-your network.
+**Deploying** is automatic: every push to `main` runs the typecheck
+and tests, builds, and publishes to GitHub Pages
+(`.github/workflows/pages.yml`).
 
-### Scripts
+**Database changes** go in a new file in `supabase/migrations/`,
+applied with `supabase db push --remote`.
 
-```sh
-bun run dev        # build + serve
-bun run build      # build the client into client/dist/
-bun run start      # serve the existing build (no rebuild)
-bun run typecheck  # typecheck client and server
-bun test           # unit tests (day logic, stats bars, server actions)
-```
-
-### Environment variables
-
-- `PORT` — port to listen on (default `3000`).
-- `TIME_LOG_DB` — path to the SQLite file (default
-  `./time-log.local.db`). A copy of the old Muse `app.db` works
-  as-is: point this at it, or rename it to `time-log.local.db`.
-
-## Putting it online
-
-The server is one long-lived Bun process plus a SQLite file, so it
-needs a host with a persistent disk: a small VPS (run
-`bun run build && bun run start` under systemd/pm2 behind Caddy),
-or an app platform with volumes (Fly.io, Railway, Render) with
-`TIME_LOG_DB` pointing into the volume. Pure static hosting and
-most serverless platforms won't work.
-
-Before exposing it:
-
-1. **Bind address.** Behind a reverse proxy on the same machine,
-   keep `127.0.0.1`. On a platform that routes straight to the
-   process, change `hostname` in `server/index.ts` to `"0.0.0.0"`.
-2. **Auth.** There is none — anyone who can reach the URL can read
-   and rewrite the whole log. Put proxy basic auth, Cloudflare
-   Access, Tailscale, or a login check in front.
-
-Backups are just the SQLite file.
+**Is the key in `client/src/supabase.ts` a secret?** No. It's the
+publishable key, which every Supabase web app ships. It can only do
+what row level security allows: sign up, and read or write your own
+rows. The secret key and database password are never in the repo.
 
 ## Architecture
 
 ```
-own server:  browser ── POST /actions ── server/index.ts ── shared/actions ── SQLite
-hosted:      browser ── shared/actions (in the page) ── Supabase (row level security)
+browser ── React UI ── data.ts ── shared/actions ── Supabase (row level security)
 ```
 
 Each file owns one thing:
@@ -104,7 +73,7 @@ Each file owns one thing:
   cache keys, mutations (optimistic updates written once), and
   sign-in state. Components never touch the backend or cache directly.
 - `shared/actions.ts` is the backend contract: every action, run
-  against a `Store` (SQLite on your server, Supabase when hosted).
+  against a `Store` (Supabase in the app, an in-memory one in tests).
 - `shared/categories.ts` holds the category rules both sides use.
 - Dates are local calendar days (`YYYY-MM-DD`) and slots are hours
   0–23 in the viewer's timezone. No timezone conversion anywhere.
@@ -114,12 +83,13 @@ Each file owns one thing:
 ```
 client/
   index.html              app shell
-  build.mjs               client build (--hosted for the Supabase version)
+  build.mjs               build the static site into client/dist/
+  serve.ts                local preview of client/dist (bun run dev)
   src/
     main.tsx              React root
     App.tsx               shell: panel, login gate, view switch, clock
     data.ts               calls to the actions + every query/mutation + auth
-    hosted.ts             which build this is; the Supabase client
+    supabase.ts           the Supabase project: sign-in + the actions
     supabaseStore.ts      the Supabase store
     day.ts                hours, blocks, and the selection rules (pure)
     time.ts               date/hour formatting
@@ -130,17 +100,14 @@ client/
                           CalendarView, useDayRangeSelection, StatsBox,
                           SettingsView, LoginView, term (shared pieces)
     assets/               background.gif, fonts/
-server/
-  index.ts                HTTP: static files + POST /actions
-  store.ts                the SQLite store
 shared/
   actions.ts              every action (zod-validated) + the Store interface
   categories.ts           types, swatches, default colors, limits
 supabase/
-  migrations/             hosted tables, row level security, functions
+  migrations/             tables, row level security, functions
   config.jsonc            the auth settings this app manages
 .github/workflows/
-  pages.yml               build the hosted version and deploy to Pages
+  pages.yml               test, build, and deploy to GitHub Pages
 ```
 
 ## Data model and actions
@@ -149,7 +116,9 @@ Three tables:
 
 - `time_entries` — one row per logged hour: local `date`,
   `category`, `minutes`, an optional `slot` (0–23), and a `note`.
-  A partial unique index on `(date, slot)` keeps one entry per hour.
+  Every row has a `user_id`; row level security limits each person to
+  their own rows. A partial unique index on `(user_id, date, slot)`
+  keeps one entry per hour.
 - `category_colors` — the chosen swatch per category.
 - `category_state` — activity types added/deleted in settings
   (`added` / `hidden`). Deleting hides a type without touching its

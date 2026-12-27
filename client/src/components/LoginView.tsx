@@ -2,8 +2,8 @@ import { useState } from "react";
 import { signIn } from "../data";
 import { Alert, inputClass, Prompt, TermButton } from "./term";
 
-// Hosted build only: log in or create an account. Once signed in,
-// Supabase remembers the session in this browser.
+// Log in or create an account. Once signed in, Supabase remembers the
+// session in this browser.
 export function LoginView() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

@@ -5,12 +5,12 @@ import { DayView } from "./components/DayView";
 import type { View } from "./components/Header";
 import { LoginView } from "./components/LoginView";
 import { SettingsView } from "./components/SettingsView";
-import { useAuth, useCategories, useColorFor, useEntries, type Auth } from "./data";
+import { useAuth, useCategories, useColorFor, useEntries } from "./data";
 import { usePanelLayout } from "./panelLayout";
 import { dateStr, parseDate } from "./time";
 
 // The shell: the backdrop and the movable panel; inside it, the login
-// screen (hosted build, signed out) or the log itself.
+// screen or (signed in) the log itself.
 export function App() {
   const auth = useAuth();
   const panel = usePanelLayout();
@@ -48,11 +48,8 @@ export function App() {
             />
           ))}
           <div {...panel.bodyProps}>
-            {auth.status === "signedOut" ? (
-              <LoginView />
-            ) : auth.status === "loading" ? null : (
-              <TimeLog auth={auth} />
-            )}
+            {auth.status === "signedOut" && <LoginView />}
+            {auth.status === "signedIn" && <TimeLog email={auth.email} />}
           </div>
         </div>
       </main>
@@ -62,7 +59,7 @@ export function App() {
 
 // The log: which view is showing, which day and month they point at,
 // and the clock. Each view owns its own UI state.
-function TimeLog({ auth }: { auth: Exclude<Auth, { status: "signedOut" | "loading" }> }) {
+function TimeLog({ email }: { email: string }) {
   const { entries, error, refetch } = useEntries();
   const colorFor = useColorFor();
   const allCategories = useCategories();
@@ -130,7 +127,7 @@ function TimeLog({ auth }: { auth: Exclude<Auth, { status: "signedOut" | "loadin
     <SettingsView
       allCategories={allCategories}
       colorFor={colorFor}
-      account={auth.status === "signedIn" ? auth.email : null}
+      account={email}
       view={view}
       onViewChange={changeView}
     />
