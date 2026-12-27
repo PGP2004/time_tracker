@@ -2,10 +2,10 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
   type MouseEvent,
   type PointerEvent,
 } from "react";
+import { z } from "zod";
 
 // Panel size and position (desktop only), remembered between visits.
 // Drag the header to move it; drag an edge or corner to resize, and
@@ -17,7 +17,13 @@ import {
 //
 // Height is null until dragged: the panel fits its content and the
 // page scrolls. With a height set, the panel scrolls inside instead.
-type Layout = { width: number; height: number | null; x: number; y: number };
+const layoutSchema = z.object({
+  width: z.number(),
+  height: z.number().nullable(),
+  x: z.number(),
+  y: z.number(),
+});
+type Layout = z.infer<typeof layoutSchema>;
 
 const LAYOUT_KEY = "time-log:panel-layout";
 const DEFAULT_LAYOUT: Layout = { width: 576, height: null, x: 0, y: 0 };
@@ -26,6 +32,8 @@ const DEFAULT_LAYOUT: Layout = { width: 576, height: null, x: 0, y: 0 };
 // hour rows need ~320px of height.
 const MIN_WIDTH = 500;
 const MIN_HEIGHT = 320;
+/** How much of the panel must stay on screen when moved. */
+const KEEP_VISIBLE_PX = 80;
 
 type Edge = "left" | "right" | "top" | "bottom";
 type Drag = {
@@ -42,12 +50,12 @@ const clampHeight = (h: number) => Math.max(MIN_HEIGHT, h);
 
 /** Keep the panel at least partly on screen. */
 function clampPosition(l: Layout): Layout {
-  const maxX = Math.max(0, window.innerWidth / 2 - 80);
+  const maxX = Math.max(0, window.innerWidth / 2 - KEEP_VISIBLE_PX);
   return {
     width: Math.round(clampWidth(l.width)),
     height: l.height === null ? null : Math.round(clampHeight(l.height)),
     x: Math.round(Math.max(-maxX, Math.min(l.x, maxX))),
-    y: Math.round(Math.max(0, Math.min(l.y, window.innerHeight - 80))),
+    y: Math.round(Math.max(0, Math.min(l.y, window.innerHeight - KEEP_VISIBLE_PX))),
   };
 }
 
@@ -69,14 +77,16 @@ function resize(d: Drag, edges: Edge[], dx: number, dy: number): Layout {
   return { width, height, x, y };
 }
 
+/** The saved layout, if there is a valid one; otherwise the default. */
 function loadLayout(): Layout {
+  let saved: unknown = null;
   try {
-    const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "null");
-    if (saved && typeof saved === "object") return clampPosition({ ...DEFAULT_LAYOUT, ...saved });
+    saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "null");
   } catch {
-    // Unreadable saved layout: fall back to the default.
+    // Not JSON: treat as no saved layout.
   }
-  return DEFAULT_LAYOUT;
+  const parsed = layoutSchema.safeParse(saved);
+  return parsed.success ? clampPosition(parsed.data) : DEFAULT_LAYOUT;
 }
 
 const isDesktop = () => window.matchMedia("(min-width: 640px)").matches;
@@ -119,8 +129,12 @@ export function usePanelLayout() {
   };
 
   const onHeader = (e: PointerEvent<HTMLElement> | MouseEvent<HTMLElement>) => {
-    const target = e.target as Element;
-    return !!target.closest("header") && !target.closest("button, a, input, textarea");
+    const target = e.target;
+    return (
+      target instanceof Element &&
+      !!target.closest("header") &&
+      !target.closest("button, a, input, textarea")
+    );
   };
 
   // On the panel frame: drag the header (not its buttons) to move,
@@ -183,7 +197,7 @@ export function usePanelLayout() {
       className: `group/panel flex flex-col px-4 pb-8 sm:px-5 ${
         fixedHeight ? "h-full overflow-y-auto" : ""
       }`,
-      style: fixedHeight ? ({ "--header-top": "0px" } as CSSProperties) : undefined,
+      style: fixedHeight ? { "--header-top": "0px" } : undefined,
       "data-fill": fixedHeight || undefined,
     },
   };

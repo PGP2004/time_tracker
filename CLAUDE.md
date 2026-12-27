@@ -63,26 +63,33 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
   never on label text.
 - **No instruction/explanation copy in the UI.** No hints, no
   "tap to…" lines, no empty-state essays. Labels are terse
-  terminal syntax: `$ fill 4p`, `[select category]`, `[erase]`,
-  `$ stats --Dec 23–26 [month]`.
+  terminal syntax: `$ fill 4p`, `[select category]`, `[save]`,
+  `[del]`, `$ stats --Dec 23–26 [total: 9h]`.
+- **Header**: title at left with no prefix (`Today Dec 26`,
+  `Dec 2026`, `settings`), `[<] [>]` side by side at right; settings
+  has no arrows but the same row height.
 - **Stats flag format**: the selection itself is the flag, one
-  line always — `$ stats --month` (month name at right) with no
-  selection, `$ stats --Dec 26 [month]` for one day,
-  `$ stats --Dec 23–26 [month]` for a range. Never
-  `--range`, never `Dec 23–Dec 23`.
+  line always, and the total always sits right after it —
+  `$ stats --month [total: 21h]` (month name at right) with no
+  selection, `$ stats --Dec 26 [total: 4h]` / `--Dec 23–26` with
+  `[month]` at right. Rows show only their own hours; the total is
+  never repeated per row. Never `--range`, never `Dec 23–Dec 23`.
 - **A day is a 1-day range.** Calendar selection is one
   abstraction (`{start, end} | null`, null = month) driving both
-  the highlight and the stats. The selection outline is one
-  continuous 3px perimeter around the whole swath (per-cell edge
-  bands only where the neighbor isn't selected), never a box per
-  cell. Month view shows no selection box by default; today is a
-  small blue dot right of its number, nothing more.
+  the highlight and the stats. The selection is a blue (`--accent`)
+  outline, one continuous 3px perimeter around the whole swath
+  (per-cell edge bands only where the neighbor isn't selected),
+  never a box per cell, plus blue day numbers — no fill. Month view
+  shows no selection by default; today is a small blue dot right of
+  its number, nothing more.
 - **Day view blocks**: a continuous marked stretch (same category
   + note) is one box; empty hours are thin slivers. Selection
   snaps to block bounds — part of a block can never be selected
   or overwritten. The picker opens compact (selection, note,
-  `[select category]`); the category list only drops down on
-  request.
+  `[select category] [save] [del]`); the category list only drops
+  down on request. Choosing a category doesn't save — `[save]` does.
+  No close button: tapping the selected hour again (or Escape)
+  closes it. Enter in the note adds a line.
 - **Calendar gestures**: tap = select day/range stats,
   double-tap = open day, drag = select range (live highlight,
   `touch-action: pan-y` so vertical swipes still scroll;
@@ -91,14 +98,25 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
   clicks, so don't move it.
 - **Stats bars** are tqdm-style text (`▉▉▌------` between pipes),
   sized to the measured container width in character cells.
-  Pixel Code has no `█`; partials step in sixths. Keep bars as
-  text, not divs/SVG.
+  Pixel Code has no `█`, so a full cell is `▉` and partials
+  (`▎▍▌▊`) step in fifths. Keep bars as text, not divs/SVG.
+- **Settings**: a type is just its colored label; clicking it opens
+  a full-width box in that type's color with the swatches and
+  `[delete]` beside them. One open at a time, none by default.
+- **Panel** (desktop): drag the header to move it, any edge or
+  corner to resize in that direction only; with a set height the
+  content stretches to fill. Saved in localStorage.
 
 ## Code map
 
 - `client/src/App.tsx` — shell only: view, day/month cursor, clock.
-- `client/src/data.ts` — RPC client, queries, mutations, and the
-  shared `optimistic()` helper. All cache access goes through here.
+- `client/src/data.ts` — `call(action, args)` (typed from the
+  server), queries, mutations, and the shared `optimistic()` helper.
+  All server and cache access goes through here; its one cast is the
+  documented trust boundary on the server's response.
+- `client/src/css-vars.d.ts` — types for the CSS variables set from
+  `style` props (`--hours`, `--header-top`). Add new ones here
+  instead of casting.
 - `client/src/day.ts` — pure day logic: slots, blocks, and the
   selection reducer (tap/stretch/close/advance). Tested in `day.test.ts`.
 - `client/src/components/DayView.tsx` — wires the selection reducer,
@@ -106,7 +124,7 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
 - `client/src/components/SlotPicker.tsx` — owns its own toggles and
   custom-type form; DayView owns the note draft and the selection.
 - `client/src/components/CalendarView.tsx` — month grid; the
-  `useDayRangeSelection` hook at the bottom owns tap/drag selection. `StatsBox.tsx` — stats aggregation + tqdm bars.
+  `useDayRangeSelection.ts` owns tap/drag/double-tap selection. `StatsBox.tsx` — stats aggregation + tqdm bars.
 - `client/src/components/{Header,HourList,SettingsView}.tsx`.
 - `client/src/components/term.tsx` — shared terminal pieces: `Prompt`
   (`$ cmd`), `TermButton`, `inputClass`, `Alert`, `NameForm`. Use these
@@ -117,6 +135,13 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
 - `server/index.ts` — HTTP; `server/actions.ts` — DB + actions.
 - `shared/categories.ts` — built-ins, swatches, default colors,
   limits, `sameCategory`. Used by client and server.
+
+## No workarounds
+
+Fix the cause, not the symptom: change a config setting rather than
+code around it, validate untrusted input (requests, localStorage) with
+zod rather than casting, and name magic numbers. Server actions are
+called through `handle(raw)`, which validates, so no casts are needed.
 
 ## Gotchas
 

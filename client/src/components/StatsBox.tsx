@@ -49,15 +49,24 @@ export function StatsBox({
         ? `${shortDate(selection.start, year)}–${parseDate(selection.end).getDate()}`
         : `${shortDate(selection.start, year)}–${shortDate(selection.end, year)}`;
 
-  const barCells = useBarCells(stats.rows, stats.total);
+  const barCells = useBarCells(stats.rows);
+  // The total always sits right after the flag: "--month [total: 21h]".
+  const totalTag =
+    stats.total > 0 ? (
+      <span className="text-[var(--dim)]">
+        {" [total: "}
+        <span className="text-[var(--syn-yellow)]">{fmtHours(stats.total)}</span>
+        {"]"}
+      </span>
+    ) : null;
 
   return (
     <section
       aria-label={`${label} stats`}
       className="mt-3 border-2 border-[var(--box)] bg-black px-4 py-3"
     >
-      {/* One line: the selection is the flag — `$ stats --Dec 23–26
-          [month]` — or `$ stats --month` with the month at right. */}
+      {/* One line: `$ stats --month [total: 21h]` with the month at right,
+          or `$ stats --Dec 23–26 [total: 9h]` with [month] at right. */}
       <div className="flex flex-nowrap items-baseline gap-x-2">
         <span className="whitespace-nowrap">
           <Prompt cmd="stats" />
@@ -69,6 +78,7 @@ export function StatsBox({
           ) : (
             <span className="text-[var(--syn-yellow)]">--month</span>
           )}
+          {totalTag}
         </span>
         {selection ? (
           <button
@@ -94,85 +104,91 @@ export function StatsBox({
               : "> nothing logged this day"}
         </p>
       ) : (
-        <>
-          <ul ref={barCells.listRef} className="mt-2 flex flex-col gap-1.5">
-            {stats.rows.map((row) => {
-              const fraction = stats.total > 0 ? row.minutes / stats.total : 0;
-              const percent = Math.round(fraction * 100);
-              const bar = tqdmBar(fraction, barCells.cells);
-              return (
-                <li key={row.name} className="whitespace-nowrap">
-                  <span className="sr-only">
-                    {row.name}: {percent}% of logged time, {fmt(row.minutes)} of{" "}
-                    {fmt(stats.total)}
+        <ul className="mt-2 flex flex-col gap-1.5">
+          {stats.rows.map((row, i) => {
+            const fraction = stats.total > 0 ? row.minutes / stats.total : 0;
+            const percent = Math.round(fraction * 100);
+            const bar = tqdmBar(fraction, barCells.cells);
+            return (
+              <li key={row.name} className="whitespace-nowrap">
+                <span className="sr-only">
+                  {row.name}: {percent}% of logged time, {fmt(row.minutes)} of{" "}
+                  {fmt(stats.total)}
+                </span>
+                <span aria-hidden className="flex items-baseline">
+                  <span
+                    className="shrink-0 truncate text-[var(--text)]"
+                    style={{ width: `${barCells.labelChars + 1}ch` }}
+                  >
+                    {row.name}
+                    <span className="text-[var(--dim)]">:</span>
                   </span>
-                  <span aria-hidden className="flex items-baseline">
-                    <span
-                      className="shrink-0 truncate text-[var(--text)]"
-                      style={{ width: `${barCells.labelChars + 1}ch` }}
-                    >
-                      {row.name}
-                      <span className="text-[var(--dim)]">:</span>
-                    </span>
-                    <span className="w-[5ch] shrink-0 text-right text-[var(--syn-yellow)]">
-                      {percent}%
-                    </span>
-                    <span className="shrink-0 text-[var(--dim)]">|</span>
-                    {/* The bar gives way first: if it's wider than the
-                        space left, it's clipped so the totals stay in view. */}
-                    <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
-                      <span style={{ color: colorFor(row.name) }}>{bar.filled}</span>
-                      <span className="text-[var(--dim)]">{bar.empty}</span>
-                    </span>
-                    <span className="shrink-0 text-[var(--dim)]">|</span>
-                    <span
-                      className="shrink-0 text-right text-[var(--syn-yellow)]"
-                      style={{ width: `${barCells.rightChars + 1}ch` }}
-                    >
-                      {ratio(row.minutes, stats.total)}
-                    </span>
+                  <span className="w-[5ch] shrink-0 text-right text-[var(--syn-yellow)]">
+                    {percent}%
                   </span>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="mt-3 flex items-baseline justify-end gap-3 border-t-2 border-[var(--border)] pt-2">
-            <span className="shrink-0 text-[var(--syn-yellow)]">{fmt(stats.total)}</span>
-          </div>
-        </>
+                  <span className="shrink-0 text-[var(--dim)]">|</span>
+                  {/* The bar gives way first: if it's wider than the
+                      space left, it's clipped so the totals stay in view. */}
+                  <span
+                    ref={i === 0 ? barCells.slotRef : undefined}
+                    className="relative min-w-0 flex-1 overflow-hidden whitespace-nowrap"
+                  >
+                    {i === 0 && (
+                      // Measures the bar glyphs' real width (see useBarCells).
+                      <span ref={barCells.probeRef} aria-hidden className="invisible absolute">
+                        <span>▉</span>
+                        <span>-</span>
+                      </span>
+                    )}
+                    <span style={{ color: colorFor(row.name) }}>{bar.filled}</span>
+                    <span className="text-[var(--dim)]">{bar.empty}</span>
+                  </span>
+                  <span className="shrink-0 text-[var(--dim)]">|</span>
+                  <span
+                    className="shrink-0 text-right text-[var(--syn-yellow)]"
+                    style={{ width: `${barCells.rightChars + 1}ch` }}
+                  >
+                    {fmtHours(row.minutes)}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );
 }
 
-const ratio = (minutes: number, total: number) => `${fmtHours(minutes)}/${fmtHours(total)}`;
-
-// Bars stretch to the list's width: whatever character cells are
-// left after the label, percent, pipes, and hours/total columns.
-// Pixel Code advances 2/3em per character at the fixed 14px; a
-// narrower fallback mono only shortens the bar, never overflows it.
-const CELL_PX = 14 * (2 / 3);
-
-function useBarCells(rows: { name: string; minutes: number }[], total: number) {
-  const listRef = useRef<HTMLUListElement>(null);
-  const [width, setWidth] = useState(0);
+// Bars fill all the space between the pipes: measure that slot (it
+// flexes to whatever the label, percent, and hours columns leave) and
+// the bar glyphs' real width, and fit as many whole cells as possible.
+// The glyphs may come from a fallback font, so they're measured, not
+// assumed.
+function useBarCells(rows: { name: string; minutes: number }[]) {
+  const slotRef = useRef<HTMLSpanElement>(null);
+  const probeRef = useRef<HTMLSpanElement>(null);
+  const [cells, setCells] = useState(10);
   useEffect(() => {
-    const el = listRef.current;
-    if (!el) return;
-    const measure = () => setWidth(el.clientWidth);
+    const slot = slotRef.current;
+    const probe = probeRef.current;
+    if (!slot || !probe) return;
+    const measure = () => {
+      const cell = Math.max(
+        ...[...probe.children].map((c) => c.getBoundingClientRect().width),
+      );
+      if (cell > 0) setCells(Math.max(1, Math.floor(slot.clientWidth / cell)));
+    };
     measure();
+    void document.fonts.ready.then(measure);
     const observer = new ResizeObserver(measure);
-    observer.observe(el);
+    observer.observe(slot);
     return () => observer.disconnect();
   }, [rows.length]);
 
   const labelChars = Math.min(10, Math.max(0, ...rows.map((r) => r.name.length)));
-  const rightChars = Math.max(0, ...rows.map((r) => ratio(r.minutes, total).length));
-  // label + ":" + " " + "100%" + "|" + bar + "|" + " " + hours/total
-  const fixedChars = labelChars + 1 + 1 + 4 + 1 + 1 + 1 + rightChars;
-  const cells =
-    width > 0 ? Math.max(6, Math.min(40, Math.floor(width / CELL_PX) - fixedChars)) : 10;
-  return { listRef, cells, labelChars, rightChars };
+  const rightChars = Math.max(0, ...rows.map((r) => fmtHours(r.minutes).length));
+  return { slotRef, probeRef, cells, labelChars, rightChars };
 }
 
 // Filled cells, one partial cell for the remainder, dashes for the

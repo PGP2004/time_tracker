@@ -104,23 +104,19 @@ export function DayView({
 
   const picker = sel.open ? (
     <SlotPicker
+      // A new selection starts the picker fresh (chosen category included).
+      key={`${sel.start}-${sel.end}`}
       rootRef={pickerRef}
       selectionLabel={selection.label}
       selectionCategory={selection.category}
       selectionFilled={selection.filled}
       noteDraft={sel.note}
       onNoteChange={(note) => dispatch({ type: "note", note })}
-      onNoteEnter={() => {
-        // Re-save the selection's category with the edited note — only
-        // when it's all one category, so a mixed range isn't overwritten.
-        if (selection.category) applyToSelected(selection.category);
-      }}
       allCategories={allCategories}
       colorFor={colorFor}
       dayTotals={dayTotals}
-      onPick={applyToSelected}
-      onErase={() => applyToSelected(null)}
-      onClose={() => dispatch({ type: "close" })}
+      onSave={applyToSelected}
+      onDelete={() => applyToSelected(null)}
     />
   ) : null;
 

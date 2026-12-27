@@ -69,7 +69,7 @@ export type Selection = {
   focus: number;
 };
 
-export type SelectionAction =
+type SelectionAction =
   | { type: "tap"; hour: number; extend: boolean; segments: Segment[]; slots: Slots }
   | { type: "note"; note: string }
   | { type: "close" }

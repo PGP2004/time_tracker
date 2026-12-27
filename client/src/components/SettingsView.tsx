@@ -96,7 +96,7 @@ export function SettingsView({
                 {open && (
                   <div className="mt-3 flex items-start gap-3">
                     <div
-                      className="grid w-fit grid-cols-5 gap-1.5"
+                      className="grid w-fit grid-cols-5 gap-2"
                       role="group"
                       aria-label={`${category} color`}
                     >
@@ -112,13 +112,13 @@ export function SettingsView({
                               setError("");
                               setColor.mutate({ category, color: swatch.color });
                             }}
-                            className="h-8 min-h-0 w-8 shrink-0 border-2 active:opacity-60"
-                            style={{
-                              backgroundColor: swatch.color,
-                              borderColor: selected ? "var(--box)" : "rgba(195, 208, 228, 0.35)",
-                              outline: selected ? "2px solid var(--box)" : undefined,
-                              outlineOffset: selected ? "2px" : undefined,
-                            }}
+                            // A framed tile: a border in the swatch's own color,
+                            // a black gap, then the fill. The selected one also
+                            // gets an off-white ring outside, with a matching gap.
+                            className={`h-8 min-h-0 w-8 shrink-0 border-2 shadow-[inset_0_0_0_2px_#000] transition-[filter] hover:brightness-125 active:opacity-60 ${
+                              selected ? "outline-2 outline-offset-2 outline-[var(--box)]" : ""
+                            }`}
+                            style={{ backgroundColor: swatch.color, borderColor: swatch.color }}
                           />
                         );
                       })}

@@ -23,13 +23,11 @@
 }
 
 @theme {
-  /* Unified listing type, like the reference screenshot: ONE size
-     and line-height for every line of text on the page — rows,
-     buttons, inputs, calendar, stats — with the top header block
-     a bit bigger (17px, set in App.tsx) at the user's request.
-     Otherwise hierarchy comes from syntax color and keyword
-     italics only. Every step of the scale is the same size so no
-     stray utility can break the unity. */
+  /* One size and line-height for every line of text — rows,
+     buttons, inputs, calendar, stats — except the header block
+     (17px, set in Header.tsx). Hierarchy comes from syntax color
+     and italics only. Every step of the scale is the same size so
+     no stray utility can break that. */
   --text-xs: 14px;
   --text-xs--line-height: 22px;
   --text-sm: 14px;
@@ -59,10 +57,9 @@
     Menlo, Consolas, "Liberation Mono", monospace;
 }
 
-/* Syntax-highlight colors from the VS Code screenshot, on the solid
-   black panel: purple keywords, blue functions/labels, warm yellow
-   variables/times, soft red properties/notes, green strings, and
-   off-white punctuation/foreground. */
+/* Editor-style syntax colors on the solid black panel: purple
+   keywords, blue selection/labels, warm yellow times and flags, soft
+   red errors, green strings, off-white text. */
 :root {
   color-scheme: dark;
   --bg: #000000;

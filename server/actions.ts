@@ -78,11 +78,12 @@ function findCategoryState(category: string) {
   return categoryStates().find((r) => sameCategory(r.category, category));
 }
 
-function action<S extends z.ZodType, R>(
-  input: S,
-  run: (args: z.output<S>) => R,
-) {
-  return { input, run };
+/**
+ * An action: its input schema, its handler, and `handle`, which takes
+ * raw (untrusted) input, validates it, and runs the handler.
+ */
+function action<S extends z.ZodType, R>(input: S, run: (args: z.output<S>) => R) {
+  return { input, run, handle: (raw: unknown): R => run(input.parse(raw)) };
 }
 
 const noArgs = z.object({});

@@ -16,16 +16,15 @@ import { categoryColor, type SwatchColor } from "../../shared/categories";
 
 export type { Entry };
 
-// `api.someAction(args)` POSTs `{ action, args }` to /actions and
-// resolves with the action's result, typed from server/actions.ts,
-// or throws an Error carrying the server's `message`.
-type Api = {
-  [K in keyof Actions]: (
-    args: z.input<Actions[K]["input"]>,
-  ) => Promise<ReturnType<Actions[K]["run"]>>;
-};
-
-async function call(action: string, args: unknown): Promise<unknown> {
+/**
+ * Calls a server action: POSTs `{ action, args }` to /actions and
+ * resolves with its result, or throws an Error carrying the server's
+ * `message`. Arguments and results are typed from server/actions.ts.
+ */
+async function call<K extends keyof Actions>(
+  action: K,
+  args: z.input<Actions[K]["input"]>,
+): Promise<ReturnType<Actions[K]["run"]>> {
   const res = await fetch("./actions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -39,12 +38,10 @@ async function call(action: string, args: unknown): Promise<unknown> {
         : `Request failed (${res.status}).`;
     throw new Error(message);
   }
-  return body;
+  // The trust boundary: our own server answered, so its JSON has the
+  // shape its handler returns. This is the only cast on the client.
+  return body as ReturnType<Actions[K]["run"]>;
 }
-
-const api = new Proxy({} as Api, {
-  get: (_target, action) => (args: unknown) => call(String(action), args),
-});
 
 const keys = {
   entries: ["entries"],
@@ -84,7 +81,7 @@ function optimistic<T, V>(
 export function useEntries() {
   const query = useQuery({
     queryKey: keys.entries,
-    queryFn: () => api.listEntries({}),
+    queryFn: () => call("listEntries", {}),
   });
   const entries = useMemo(() => query.data?.entries ?? [], [query.data]);
   return { entries, error: query.error, refetch: query.refetch };
@@ -94,7 +91,7 @@ export function useEntries() {
 export function useColorFor(): (category: string) => string {
   const { data } = useQuery({
     queryKey: keys.colors,
-    queryFn: () => api.listCategoryColors({}),
+    queryFn: () => call("listCategoryColors", {}),
   });
   const overrides = useMemo(
     () => new Map((data?.colors ?? []).map((c) => [c.category, c.color])),
@@ -110,7 +107,7 @@ export function useColorFor(): (category: string) => string {
 export function useCategories(): string[] {
   const { data } = useQuery({
     queryKey: keys.categories,
-    queryFn: () => api.listCategories({}),
+    queryFn: () => call("listCategories", {}),
   });
   return data?.categories ?? [];
 }
@@ -149,7 +146,7 @@ export function useSetSlots(onError: (message: string) => void) {
     onError,
   );
   return useMutation({
-    mutationFn: (vars: SetSlotsVars) => api.setSlots(vars),
+    mutationFn: (vars: SetSlotsVars) => call("setSlots", vars),
     ...handlers,
     // A new custom type, or a type's last hour erased, changes the list.
     onSettled: () =>
@@ -165,7 +162,7 @@ type SetColorVars = { category: string; color: SwatchColor };
 export function useSetCategoryColor(onError: (message: string) => void) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (vars: SetColorVars) => api.setCategoryColor(vars),
+    mutationFn: (vars: SetColorVars) => call("setCategoryColor", vars),
     ...optimistic<ColorsData, SetColorVars>(
       queryClient,
       keys.colors,
@@ -186,7 +183,7 @@ export function useAddCategory(handlers: {
 }) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (category: string) => api.addCategory({ category }),
+    mutationFn: (category: string) => call("addCategory", { category }),
     onSuccess: handlers.onSuccess,
     onError: (err) => handlers.onError(err.message),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.categories }),
@@ -196,7 +193,7 @@ export function useAddCategory(handlers: {
 export function useDeleteCategory(onError: (message: string) => void) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (category: string) => api.deleteCategory({ category }),
+    mutationFn: (category: string) => call("deleteCategory", { category }),
     onError: (err) => onError(err.message),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.categories }),
   });

@@ -2,7 +2,7 @@
 // client/dist/ for server/index.ts to serve.
 
 import { rm } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import tailwindPlugin from "bun-plugin-tailwind";
 
 const rootDir = join(import.meta.dir, "..");
@@ -17,9 +17,11 @@ const result = await Bun.build({
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
   },
+  // Everything flat in dist/, so the relative URLs Bun writes into the
+  // HTML, JS, and CSS point straight at the files.
   naming: {
-    asset: "assets/[name]-[hash].[ext]",
-    chunk: "assets/[name]-[hash].[ext]",
+    asset: "[name]-[hash].[ext]",
+    chunk: "[name]-[hash].[ext]",
     entry: "[name].[ext]",
   },
   plugins: [tailwindPlugin],
@@ -27,27 +29,7 @@ const result = await Bun.build({
 
 if (!result.success) {
   for (const log of result.logs) console.error(log);
-  throw new Error("local client build failed; see logged diagnostics");
-}
-
-// Bun emits imported-asset URLs as bare `./<name>-<hash>.<ext>`
-// even though the files land under `assets/`; re-prefix them so
-// the server (and browser) resolve the real paths.
-const assetFiles = result.outputs
-  .filter((output) => output.kind === "asset")
-  .map((output) => basename(output.path));
-for (const output of result.outputs) {
-  if (!/\.(js|css|html)$/.test(output.path)) continue;
-  let text = await output.text();
-  let changed = false;
-  for (const name of assetFiles) {
-    const bare = `./${name}`;
-    if (text.includes(bare)) {
-      text = text.split(bare).join(`./assets/${name}`);
-      changed = true;
-    }
-  }
-  if (changed) await Bun.write(output.path, text);
+  throw new Error("client build failed; see logged diagnostics");
 }
 
 console.log("Built client/dist");

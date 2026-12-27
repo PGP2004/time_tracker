@@ -6,19 +6,23 @@ range), pick a category, add a note. Three views, switched with
 
 - **day** — the 24 hours as small boxes; a continuous marked
   stretch compresses into one box, empty hours are thin slivers.
-  Tapping an hour opens an inline `$ fill …` picker; tapping a
-  second hour stretches the selection across the range. Selection
-  always snaps to whole blocks, so a marked stretch is never cut
-  in half.
+  Tapping an hour opens an inline `$ fill …` picker: choose a
+  category, add a note, `[save]` (or `[del]` to clear). Tapping a
+  second hour stretches the selection across the range; tapping the
+  selection again closes the picker. Selection always snaps to whole
+  blocks, so a marked stretch is never cut in half.
 - **calendar** — month grid plus a stats box with tqdm-style
   per-category bars. Stats default to the whole month
-  (`$ stats --month`); tapping a day switches the box to that day
-  (`$ stats --Dec 26 [month]`), dragging across days selects the
-  range (`$ stats --Dec 23–26 [month]`), `[month]` goes back, and
-  double-tapping a day opens it in day view.
-- **settings** — pick each activity type's box color from ten
-  neon swatches, and add/delete activity types. Deleting a type
+  (`$ stats --month [total: 21h]`); tapping a day switches the box to
+  that day (`$ stats --Dec 26 [total: 4h]`), dragging across days
+  selects the range, `[month]` goes back, and double-tapping a day
+  opens it in day view.
+- **settings** — click an activity type to pick its color from ten
+  neon swatches or delete it, and add new types. Deleting a type
   keeps its logged hours; re-adding the name brings it back.
+
+On desktop the panel can be moved (drag the header) and resized
+(drag any edge or corner); it remembers its size and position.
 
 Plain Bun + React + SQLite. Working on it with Claude Code?
 `CLAUDE.md` has the project context and invariants.
@@ -106,7 +110,8 @@ client/
   src/
     main.tsx              React root
     App.tsx               shell: view switch, day/month cursor, clock
-    data.ts               RPC client + every query and mutation
+    data.ts               typed call() to the server + every query/mutation
+    css-vars.d.ts         types for CSS variables set from style props
     time.ts               date/hour formatting
     day.ts                hours, blocks, and the selection rules (pure)
     panelLayout.ts        drag to move/resize the panel (saved locally)
@@ -116,7 +121,8 @@ client/
       DayView.tsx         a day: hour blocks, selection, block logic
       HourList.tsx        the day's rows
       SlotPicker.tsx      inline `$ fill …` category/note picker
-      CalendarView.tsx    month grid + drag range selection
+      CalendarView.tsx    month grid
+      useDayRangeSelection.ts  tap/drag/double-tap day selection
       StatsBox.tsx        tqdm stats for the month / selected range
       SettingsView.tsx    swatch colors + add/delete types
       term.tsx            shared $ prompt, [buttons], inputs, errors
