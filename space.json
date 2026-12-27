@@ -1,0 +1,8 @@
+{
+  "description": "A simple time log for recording time spent in categories such as work and social.",
+  "entry": "client/dist/index.html",
+  "name": "Time Log",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "time-log"
+}

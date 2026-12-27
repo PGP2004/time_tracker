@@ -1,0 +1,155 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+/* Pixel Code (PixelCode) by qwerasd205 — the actual font from
+   https://github.com/qwerasd205/PixelCode , SIL OFL 1.1 (license
+   copy sits beside the files in assets/fonts/). The regular and
+   italic woff2 files are copied from that repo's dist/woff2 and
+   embedded here so the phone loads the real thing, not a named
+   fallback. Only weight 400, regular + real italic: the whole
+   page is one unified listing. */
+@font-face {
+  font-family: "Pixel Code";
+  src: url("./assets/fonts/PixelCode.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Pixel Code";
+  src: url("./assets/fonts/PixelCode-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@theme {
+  /* Unified listing type, like the reference screenshot: ONE size
+     and line-height for every line of text on the page — rows,
+     buttons, inputs, calendar, stats — with the top header block
+     a bit bigger (17px, set in App.tsx) at the user's request.
+     Otherwise hierarchy comes from syntax color and keyword
+     italics only. Every step of the scale is the same size so no
+     stray utility can break the unity. */
+  --text-xs: 14px;
+  --text-xs--line-height: 22px;
+  --text-sm: 14px;
+  --text-sm--line-height: 22px;
+  --text-base: 14px;
+  --text-base--line-height: 22px;
+  --text-lg: 14px;
+  --text-lg--line-height: 22px;
+  --text-xl: 14px;
+  --text-xl--line-height: 22px;
+  --text-2xl: 14px;
+  --text-2xl--line-height: 22px;
+  --text-3xl: 14px;
+  --text-3xl--line-height: 22px;
+  --text-4xl: 14px;
+  --text-4xl--line-height: 22px;
+  --text-5xl: 14px;
+  --text-5xl--line-height: 22px;
+  /* One coding font everywhere: Pixel Code, embedded above
+     (regular + real italic only). The rest is only a fallback
+     while it loads or for glyphs it doesn't carry — the phone
+     has no coding font of its own, so naming one here without
+     embedding it renders fallback mono. */
+  --font-sans: "Pixel Code", ui-monospace, "SF Mono", SFMono-Regular,
+    Menlo, Consolas, "Liberation Mono", monospace;
+  --font-mono: "Pixel Code", ui-monospace, "SF Mono", SFMono-Regular,
+    Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+/* Syntax-highlight colors from the VS Code screenshot, on the solid
+   black panel: purple keywords, blue functions/labels, warm yellow
+   variables/times, soft red properties/notes, green strings, and
+   off-white punctuation/foreground. */
+:root {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #000000;
+  --surface-2: #000000;
+  --input: #000000;
+  --text: #d6deeb;
+  --dim: #8b9bb4;
+  --border: rgba(195, 208, 228, 0.8);
+  --box: rgba(225, 235, 250, 0.95);
+  --accent: #82aaff;
+  --on-accent: #000000;
+  --syn-purple: #c792ea;
+  --syn-yellow: #ecc48d;
+  --syn-green: #addb67;
+  --red: #f78c6c;
+  --radius: 0px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+/* The backdrop is the animated pixel night-sky gif in
+   assets/background.gif (see PixelSpaceBackground.tsx) — no CSS
+   art behind the panel anymore. */
+
+/* Blinking block cursor on the active `$ fill …` command in the
+   picker, like a terminal waiting for the command to complete. */
+@keyframes term-blink {
+  0%, 55% { opacity: 0.85; }
+  56%, 100% { opacity: 0; }
+}
+.term-cursor {
+  animation: term-blink 1.1s steps(1, end) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .term-cursor {
+    animation: none;
+    opacity: 0.85;
+  }
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.5rem;
+  }
+  html,
+  body,
+  .hatch-space-root[data-hatch-space-root] {
+    font-family: var(--font-sans);
+  }
+  /* Controls don't inherit the page font on their own in every
+     webview — pin them to Pixel Code too, so inputs and buttons
+     never fall back to the phone's default mono/sans. */
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+  body {
+    /* The unified listing: one size, regular weight, everywhere. */
+    font-size: 14px;
+    line-height: 22px;
+    font-weight: 400;
+    /* Real italics only, and no browser-faked bold or slant. */
+    font-synthesis: none;
+    font-variant-ligatures: contextual;
+    font-feature-settings: "liga" 1, "calt" 1;
+    letter-spacing: 0;
+    background: var(--bg);
+    color: var(--text);
+  }
+  h1 {
+    /* Same size and weight as every other line — it's a listing. */
+    font-size: inherit;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+  input::placeholder {
+    font-weight: 400;
+    font-style: normal;
+  }
+  * {
+    border-radius: 0 !important;
+  }
+}

@@ -1,0 +1,22 @@
+node_modules/
+.bun-cache/
+client/dist/
+server/dist/
+*.tsbuildinfo*
+
+# Local data — never commit your log
+time-log.local.db
+time-log.local.db-shm
+time-log.local.db-wal
+app.db
+app.db-shm
+app.db-wal
+
+# Muse runtime/build artifacts
+audits/
+.harness/
+.space-build/
+.space-build-cloudflare/
+.space-build-cvm/
+
+.DS_Store
