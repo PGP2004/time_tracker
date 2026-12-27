@@ -1,18 +1,8 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
-import type { Entry } from "../api";
-import {
-  fmt,
-  fmtHours,
-  parseDate,
-  tqdmBar,
-} from "../lib/time";
+import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import type { Entry } from "../data";
+import { fmt, parseDate } from "../time";
 import { Header, type View } from "./Header";
+import { StatsBox, type DayRange } from "./StatsBox";
 
 export function CalendarView({
   entries,
@@ -61,10 +51,7 @@ export function CalendarView({
   // to the month breakdown. The day-view cursor lives in App and
   // is synced on tap/drag-end; it never drives this highlight, so
   // month view has no box at all — today is just its dot.
-  const [selection, setSelection] = useState<{
-    start: string;
-    end: string;
-  } | null>(null);
+  const [selection, setSelection] = useState<DayRange | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   function shiftMonth(delta: number) {
@@ -74,7 +61,7 @@ export function CalendarView({
     setSelection(null);
   }
 
-  const orderedRange = (a: string, b: string) =>
+  const orderedRange = (a: string, b: string): DayRange =>
     a <= b ? { start: a, end: b } : { start: b, end: a };
 
   // Single tap selects a day; a second tap on the same day within
@@ -239,81 +226,11 @@ export function CalendarView({
     }
   }
 
-  // Stats for the box under the calendar (calendar view only):
-  // per-category totals, biggest first, for the selected day/range
-  // — or the whole month when nothing is selected.
-  const stats = useMemo(() => {
-    const totals = new Map<string, number>();
-    for (const [day, dayTotals] of byDay) {
-      if (selection && (day < selection.start || day > selection.end)) {
-        continue;
-      }
-      for (const [category, minutes] of dayTotals) {
-        totals.set(category, (totals.get(category) ?? 0) + minutes);
-      }
-    }
-    const rows = [...totals.entries()]
-      .map(([name, minutes]) => ({ name, minutes }))
-      .sort((a, b) => b.minutes - a.minutes);
-    return { rows, total: rows.reduce((sum, r) => sum + r.minutes, 0) };
-  }, [selection, byDay]);
-
   const monthName = new Date(year, month, 1).toLocaleDateString(undefined, {
     month: "short",
     year: "numeric",
   });
-
   const selectionIsRange = !!selection && selection.start !== selection.end;
-  const shortDate = (day: string) =>
-    parseDate(day).toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      ...(parseDate(day).getFullYear() === year ? {} : { year: "numeric" }),
-    });
-  // "Dec 26" for one day, "Dec 20–26" (same month) or
-  // "Dec 20–Jan 2" for a range.
-  const statsLabel = !selection
-    ? monthName
-    : !selectionIsRange
-      ? shortDate(selection.start)
-      : selection.start.slice(0, 7) === selection.end.slice(0, 7)
-        ? `${shortDate(selection.start)}–${parseDate(selection.end).getDate()}`
-        : `${shortDate(selection.start)}–${shortDate(selection.end)}`;
-
-  // tqdm bars stretch to the terminal width: measure the stats
-  // list and give the bar whatever character cells are left after
-  // the label, percent, pipes, and hours/total columns. PixelCode
-  // advances 672/1008em per character at the page's fixed 14px, so
-  // one cell is 14 * 2/3 px; a fallback mono is narrower, which
-  // only shortens the bar, never overflows it.
-  const statsListRef = useRef<HTMLUListElement>(null);
-  const [statsWidth, setStatsWidth] = useState(0);
-  useEffect(() => {
-    const el = statsListRef.current;
-    if (!el) return;
-    const measure = () => setStatsWidth(el.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [stats.rows.length]);
-
-  const statsLabelChars = Math.min(
-    10,
-    Math.max(0, ...stats.rows.map((r) => r.name.length)),
-  );
-  const statsRightChars = Math.max(
-    0,
-    ...stats.rows.map(
-      (r) => `${fmtHours(r.minutes)}/${fmtHours(stats.total)}`.length,
-    ),
-  );
-  // label + ":" + " " + "100%" + "|" + bar + "|" + " " + hours/total
-  const statsFixedChars = statsLabelChars + 1 + 1 + 4 + 1 + 1 + 1 + statsRightChars;
-  const statsBarCells =
-    statsWidth > 0
-      ? Math.max(6, Math.min(40, Math.floor(statsWidth / (14 * (2 / 3))) - statsFixedChars))
-      : 10;
 
   // Selection bounds as day numbers (a selection never leaves the
   // shown month), for the per-cell outline edges below.
@@ -437,33 +354,21 @@ export function CalendarView({
                   inSelection ? "z-10 bg-[rgba(130,170,255,0.14)]" : ""
                 }`}
               >
-                {edgeTop && (
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute bg-[var(--accent)]"
-                    style={{ top: -2, height: 3, left: edgeLeft ? -2 : 0, right: 0 }}
-                  />
-                )}
-                {edgeBottom && (
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute bg-[var(--accent)]"
-                    style={{ bottom: 0, height: 3, left: edgeLeft ? -2 : 0, right: 0 }}
-                  />
-                )}
-                {edgeLeft && (
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute bg-[var(--accent)]"
-                    style={{ left: -2, width: 3, top: edgeTop ? -2 : 0, bottom: 0 }}
-                  />
-                )}
-                {edgeRight && (
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute bg-[var(--accent)]"
-                    style={{ right: 0, width: 3, top: edgeTop ? -2 : 0, bottom: 0 }}
-                  />
+                {[
+                  edgeTop && { top: -2, height: 3, left: edgeLeft ? -2 : 0, right: 0 },
+                  edgeBottom && { bottom: 0, height: 3, left: edgeLeft ? -2 : 0, right: 0 },
+                  edgeLeft && { left: -2, width: 3, top: edgeTop ? -2 : 0, bottom: 0 },
+                  edgeRight && { right: 0, width: 3, top: edgeTop ? -2 : 0, bottom: 0 },
+                ].map(
+                  (style, i) =>
+                    style && (
+                      <span
+                        key={i}
+                        aria-hidden
+                        className="pointer-events-none absolute bg-[var(--accent)]"
+                        style={style}
+                      />
+                    ),
                 )}
                 <span className="flex items-center gap-1.5">
                   <span
@@ -487,111 +392,14 @@ export function CalendarView({
         </div>
       </div>
 
-      {/* Stats box — calendar view only, never in day view. Shows
-          the selected day/range breakdown, or the month's by
-          default. */}
-      <section
-        aria-label={`${statsLabel} stats`}
-        className="mt-3 border-2 border-[var(--box)] bg-black px-4 py-3"
-      >
-        {/* One line, always: the selection itself is the flag —
-            `$ stats --Dec 23–26 [month]`, a single day just
-            `$ stats --Dec 26 [month]`. No selection is the month:
-            `$ stats --month` with the month name at the right. */}
-        <div className="flex flex-nowrap items-baseline gap-x-2">
-          <span className="whitespace-nowrap">
-            <span className="text-[var(--dim)]">{"$ "}</span>
-            <span className="italic text-[var(--syn-purple)]">{"stats "}</span>
-            {selection ? (
-              <>
-                <span className="text-[var(--syn-yellow)]">--</span>
-                <span className="text-[var(--syn-green)]">{statsLabel}</span>
-              </>
-            ) : (
-              <span className="text-[var(--syn-yellow)]">--month</span>
-            )}
-          </span>
-          {selection ? (
-            <button
-              type="button"
-              aria-label="Back to month stats"
-              onClick={() => setSelection(null)}
-              className="ml-auto min-h-0 shrink-0 whitespace-nowrap px-0.5 py-1 leading-none active:text-[var(--accent)]"
-            >
-              [month]
-            </button>
-          ) : (
-            <span className="ml-auto shrink-0 whitespace-nowrap text-[var(--syn-green)]">
-              {statsLabel}
-            </span>
-          )}
-        </div>
-        {stats.rows.length === 0 ? (
-          <p className="mt-2 text-[var(--dim)]">
-            {!selection
-              ? "> nothing logged this month"
-              : selectionIsRange
-                ? "> nothing logged in this range"
-                : "> nothing logged this day"}
-          </p>
-        ) : (
-          <>
-            <ul ref={statsListRef} className="mt-2 flex flex-col gap-1.5">
-              {stats.rows.map((row) => {
-                const fraction =
-                  stats.total > 0 ? row.minutes / stats.total : 0;
-                const percent = Math.round(fraction * 100);
-                const bar = tqdmBar(fraction, statsBarCells);
-                const right = `${fmtHours(row.minutes)}/${fmtHours(stats.total)}`;
-                return (
-                  <li key={row.name} className="whitespace-nowrap">
-                    <span className="sr-only">
-                      {row.name}: {percent}% of logged time, {fmt(row.minutes)}{" "}
-                      of {fmt(stats.total)}
-                    </span>
-                    {/* tqdm line: label, percent, |blocks------|, hours/total */}
-                    <span aria-hidden className="flex items-baseline">
-                      <span
-                        className="shrink-0 truncate text-[var(--text)]"
-                        style={{
-                          width: `${statsLabelChars + 1}ch`,
-                        }}
-                      >
-                        {row.name}
-                        <span className="text-[var(--dim)]">:</span>
-                      </span>
-                      <span className="w-[5ch] shrink-0 text-right text-[var(--syn-yellow)]">
-                        {percent}%
-                      </span>
-                      <span className="shrink-0 text-[var(--dim)]">|</span>
-                      <span
-                        className="shrink-0"
-                        style={{ color: colorFor(row.name) }}
-                      >
-                        {bar.filled}
-                      </span>
-                      <span className="shrink-0 text-[var(--dim)]">
-                        {bar.empty}|
-                      </span>
-                      <span
-                        className="shrink-0 text-right text-[var(--syn-yellow)]"
-                        style={{ width: `${statsRightChars + 1}ch` }}
-                      >
-                        {right}
-                      </span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="mt-3 flex items-baseline justify-end gap-3 border-t-2 border-[var(--border)] pt-2">
-              <span className="shrink-0 text-[var(--syn-yellow)]">
-                {fmt(stats.total)}
-              </span>
-            </div>
-          </>
-        )}
-      </section>
+      <StatsBox
+        byDay={byDay}
+        selection={selection}
+        year={year}
+        monthName={monthName}
+        colorFor={colorFor}
+        onShowMonth={() => setSelection(null)}
+      />
     </>
   );
 }

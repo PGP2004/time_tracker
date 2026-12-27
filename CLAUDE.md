@@ -1,50 +1,40 @@
 # Time Log — context for Claude Code
 
 A dead-simple, terminal-styled personal time log. Tap an hour (or
-stretch a range), pick a category, add a note. It runs in two
-places from one codebase:
+stretch a range), pick a category, add a note. Plain Bun + React +
+SQLite: `server/index.ts` serves the client bundle and answers
+`POST /actions`; `server/actions.ts` holds the schema and every
+action. See README.md for architecture and the data model.
 
-- **Muse Space** (production): `server/src/actions.ts` is the
-  backend, data in the Space's `app.db`, client built by
-  `client/build.mjs` through the `@hatch/space-sdk` build helper.
-- **Local / own website**: `local/server.ts` (Bun + `bun:sqlite`)
-  serves the bundle built by `local/build-client.mjs` and answers
-  the same `POST /actions` RPC. See README.md for run/deploy
-  instructions and the SDK-tarball caveat.
-
-`README.md` covers architecture, data model, and how to decouple
-from the SDK. This file is the invariants — the things that look
-arbitrary but were each asked for specifically. Don't "fix" them.
+This file is the invariants — the things that look arbitrary but
+were each asked for specifically. Don't "fix" them.
 
 ## Commands
 
 ```sh
-bun install                  # needs vendor/space-sdk.tgz first (README §2)
-bun run dev                  # build client + serve on :3000 (127.0.0.1)
-bun run start                # serve existing client/dist
-bun run build:client:local   # standalone client build
-bun run typecheck            # client + server + local, strict
+bun install
+bun run dev         # build client + serve on :3000 (127.0.0.1)
+bun run start       # serve existing client/dist
+bun run build       # client build only
+bun run typecheck   # client + server, strict
 ```
 
-There are no tests. Verify changes with `bun run typecheck` and
-by running `bun run dev` and exercising the UI / `POST /actions`.
+There are no tests. Verify changes with `bun run typecheck` and by
+running `bun run dev` and exercising the UI / `POST /actions`.
 
 ## Hard rules
 
-- **Actions exist twice.** `server/src/actions.ts` (Muse) and
-  `local/server.ts` (local) implement the same contract:
-  `listEntries`, `setSlots`, `addEntry`, `updateEntry`,
-  `deleteEntry`, `listCategoryColors`, `setCategoryColor`,
-  `listCategoryState`, `addCategory`, `deleteCategory`. Change
-  one, change the other, same shapes, same validation limits
-  (category ≤ 40 chars, note ≤ 200, minutes 1–1440, slots 0–23).
-- **Shared constants live in `server/src/categories.ts`** —
-  default categories and the ten color swatches, imported by
-  client, server, and local server. It must stay dependency-free
-  (the local server imports it where the SDK may not exist).
-- **Schema changes**: new file in `drizzle/` (never edit an
-  applied migration) + `server/src/schema.ts` + the
-  `CREATE TABLE IF NOT EXISTS` block in `local/server.ts`.
+- **One backend contract.** Every action lives in
+  `server/actions.ts` as `action(zodSchema, handler)`. The client
+  gets its types from there (`client/src/data.ts`, type-only import —
+  keep it type-only so no server code lands in the bundle).
+- **Category rules live in `shared/categories.ts`** — default
+  categories, the ten swatches, default colors, the input limits
+  (`CATEGORY_MAX` 40, `NOTE_MAX` 200), and `sameCategory`, used by
+  both client and server. Keep it dependency-free.
+- **Schema changes**: edit the `CREATE TABLE IF NOT EXISTS` block
+  in `server/actions.ts`. Existing databases need a manual
+  `ALTER TABLE` (or a small migration step there).
 - **Dates are local `YYYY-MM-DD` strings, slots are hours 0–23.**
   No timezone conversion, no UTC dates. `parseDate` appends
   `T00:00:00` on purpose.
@@ -104,34 +94,26 @@ by running `bun run dev` and exercising the UI / `POST /actions`.
 
 ## Code map
 
-- `client/src/App.tsx` — all app state: view, day cursor, hour
-  selection + block snapping, picker, optimistic `setSlots`.
-- `client/src/components/CalendarView.tsx` — month grid, drag
-  selection, stats aggregation + bar layout.
-- `client/src/components/{Header,HourList,SlotPicker,SettingsView,PixelSpaceBackground}.tsx`
-  — presentational, except SettingsView's own mutations.
-- `client/src/lib/time.ts` — date/hour formatting, category
-  default colors (Antigravity palette; custom types hash into
-  it), tqdm bar rendering.
-- `client/src/api.ts` — typed RPC client; `Actions` type imported
-  type-only from the server. Keep it that way (no server code in
-  the client bundle).
-- `server/src/{actions,schema,categories}.ts` — Muse backend.
-- `local/{server.ts,build-client.mjs}` — standalone runtime.
-- `DATA-PLAN.md` — provenance of the gif, font, and palette.
-- `space.json` — Muse Space metadata; irrelevant
-  outside Muse, harmless to keep.
+- `client/src/App.tsx` — shell only: view, day/month cursor, clock.
+- `client/src/data.ts` — RPC client, queries, mutations, and the
+  shared `optimistic()` helper. All cache access goes through here.
+- `client/src/components/DayView.tsx` — day state: hour selection,
+  block snapping (block helpers live at the bottom), picker open,
+  optimistic `setSlots`. Keyed by date in App, so state resets per day.
+- `client/src/components/SlotPicker.tsx` — owns its own toggles and
+  custom-type form; DayView owns the note draft and the selection.
+- `client/src/components/CalendarView.tsx` — month grid, drag/tap
+  range selection. `StatsBox.tsx` — stats aggregation + tqdm bars.
+- `client/src/components/{Header,HourList,SettingsView}.tsx`.
+- `client/src/time.ts` — date/hour formatting.
+- `server/index.ts` — HTTP; `server/actions.ts` — DB + actions.
+- `shared/categories.ts` — built-ins, swatches, default colors,
+  limits, `sameCategory`. Used by client and server.
 
 ## Gotchas
 
-- `@hatch/space-sdk` is not on npm (README §2). In the exported
-  source its `package.json` line points at a Muse-internal path;
-  locally it must point at `vendor/space-sdk.tgz`.
-- The local server binds `127.0.0.1` and has **no auth** — don't
-  expose it without putting auth in front (README, "Spin it up
-  as a little website").
-- `bun.lock` from the Muse environment contains machine-local
-  paths; delete and regenerate it locally.
+- The server binds `127.0.0.1` and has **no auth** — don't expose
+  it without putting auth in front (README, "Putting it online").
 - Optimistic updates in App/SettingsView roll back on error and
   surface the server's `message` — keep new mutations on that
   pattern.

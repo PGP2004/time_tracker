@@ -2,14 +2,11 @@ import type { ReactNode } from "react";
 
 export type View = "day" | "calendar" | "settings";
 
-// The top box is plain off-white throughout — no syntax colors —
-// except the selected view, which is blue.
-const navButtonClass =
-  "shrink-0 px-0.5 py-1 leading-none active:opacity-60";
+const VIEWS: View[] = ["day", "calendar", "settings"];
+const navButtonClass = "shrink-0 px-0.5 py-1 leading-none active:opacity-60";
 
-// Just the things to click: day, calendar, settings — all words.
-// The selected one gets [] around it (and stays blue); the brackets
-// keep their space when hidden so nothing shifts on switch.
+// `[day] calendar settings`: the selected view is blue and bracketed;
+// hidden brackets keep their space so nothing shifts on switch.
 function ViewToggle({
   view,
   onViewChange,
@@ -19,19 +16,12 @@ function ViewToggle({
 }) {
   return (
     <div className="flex w-full items-center gap-2" role="group" aria-label="View">
-      {(
-        [
-          ["day", "Day"],
-          ["calendar", "Calendar"],
-          ["settings", "Settings"],
-        ] as [View, string][]
-      ).map(([value, label]) => {
+      {VIEWS.map((value) => {
         const selected = view === value;
         return (
           <button
             key={value}
             type="button"
-            aria-label={label}
             aria-pressed={selected}
             onClick={() => onViewChange(value)}
             className={`min-h-0 px-0.5 py-1.5 active:opacity-60 ${
@@ -81,7 +71,7 @@ export function Header({
   children,
 }: HeaderProps) {
   return (
-    <header className="sticky top-safe-offset-3 z-10 -mx-4 border-b-2 border-[var(--border)] bg-black px-4 pb-1.5 text-[17px] leading-[26px] sm:-mx-5 sm:px-5">
+    <header className="sticky top-[calc(env(safe-area-inset-top)+0.75rem)] z-10 -mx-4 border-b-2 border-[var(--border)] bg-black px-4 pb-1.5 text-[17px] leading-[26px] sm:-mx-5 sm:px-5">
       <div className="flex items-center gap-1 pt-2.5 sm:gap-2">
         {onPrev && (
           <button
@@ -110,9 +100,7 @@ export function Header({
           </button>
         )}
       </div>
-      <div className="flex items-center">
-        <ViewToggle view={view} onViewChange={onViewChange} />
-      </div>
+      <ViewToggle view={view} onViewChange={onViewChange} />
       {children}
     </header>
   );
