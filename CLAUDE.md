@@ -1,10 +1,18 @@
 # Time Log — context for Claude Code
 
 A dead-simple, terminal-styled personal time log. Tap an hour (or
-stretch a range), pick a category, add a note. Plain Bun + React +
-SQLite: `server/index.ts` serves the client bundle and answers
-`POST /actions`; `server/actions.ts` holds the schema and every
-action. See README.md for architecture and the data model.
+stretch a range), pick a category, add a note. Bun + React, in two
+builds from one codebase:
+
+- **Own server** (`bun run dev`): `server/index.ts` serves the client
+  and answers `POST /actions`, backed by SQLite (`server/store.ts`).
+- **Hosted** (`bun run build:hosted`, deployed to GitHub Pages by
+  `.github/workflows/pages.yml`): one account per person; the actions
+  run in the browser against Supabase (`client/src/supabaseStore.ts`),
+  with row level security keeping each log private.
+
+Both run the same actions from `shared/actions.ts`. See README.md for
+architecture and the data model.
 
 This file is the invariants — the things that look arbitrary but
 were each asked for specifically. Don't "fix" them.
@@ -27,16 +35,18 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
 ## Hard rules
 
 - **One backend contract.** Every action lives in
-  `server/actions.ts` as `action(zodSchema, handler)`. The client
-  gets its types from there (`client/src/data.ts`, type-only import —
-  keep it type-only so no server code lands in the bundle).
+  `shared/actions.ts` as `action(zodSchema, handler)`, written against
+  the `Store` interface — never against SQLite or Supabase directly.
+  A store method is one simple read or write; rules go in the action.
 - **Category rules live in `shared/categories.ts`** — default
   categories, the ten swatches, default colors, the input limits
   (`CATEGORY_MAX` 40, `NOTE_MAX` 200), and `sameCategory`, used by
   both client and server. Keep it dependency-free.
-- **Schema changes**: edit the `CREATE TABLE IF NOT EXISTS` block
-  in `server/actions.ts`. Existing databases need a manual
-  `ALTER TABLE` (or a small migration step there).
+- **Schema changes** go in both places: the `CREATE TABLE IF NOT
+  EXISTS` block in `server/store.ts`, and a new file in
+  `supabase/migrations/` (never edit an applied one) applied with
+  `supabase db push --remote`. Hosted tables need `user_id` and an
+  "own rows" policy.
 - **Dates are local `YYYY-MM-DD` strings, slots are hours 0–23.**
   No timezone conversion, no UTC dates. `parseDate` appends
   `T00:00:00` on purpose.
@@ -123,8 +133,11 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
   the picker, and `setSlots`. Keyed by date in App, so state resets per day.
 - `client/src/components/SlotPicker.tsx` — owns its own toggles and
   custom-type form; DayView owns the note draft and the selection.
-- `client/src/components/CalendarView.tsx` — month grid; the
-  `useDayRangeSelection.ts` owns tap/drag/double-tap selection. `StatsBox.tsx` — stats aggregation + tqdm bars.
+- `client/src/components/CalendarView.tsx` — month grid and the
+  draggable divider above the stats (`useCalendarHeight`).
+  `useDayRangeSelection.ts` owns tap/drag/double-tap selection;
+  `StatsBox.tsx` the stats aggregation + tqdm bars.
+- `client/src/components/LoginView.tsx` — hosted-only `$ login`.
 - `client/src/components/{Header,HourList,SettingsView}.tsx`.
 - `client/src/components/term.tsx` — shared terminal pieces: `Prompt`
   (`$ cmd`), `TermButton`, `inputClass`, `Alert`, `NameForm`. Use these
@@ -132,7 +145,13 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
 - `client/src/time.ts` — date/hour formatting.
 - `client/src/panelLayout.ts` — drag to move/resize the main panel
   (desktop), saved in localStorage.
-- `server/index.ts` — HTTP; `server/actions.ts` — DB + actions.
+- `shared/actions.ts` — every action + the `Store` interface.
+- `server/index.ts` — HTTP; `server/store.ts` — the SQLite store.
+- `client/src/hosted.ts` — which build this is; the Supabase client.
+- `client/src/supabaseStore.ts` — the Supabase store (paged reads,
+  rows validated with the shared schemas).
+- `supabase/` — migrations and the auth settings this app manages
+  (`config.jsonc` declares only those; `supabase config push`).
 - `shared/categories.ts` — built-ins, swatches, default colors,
   limits, `sameCategory`. Used by client and server.
 

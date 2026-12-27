@@ -1,0 +1,18 @@
+// Supabase settings this app manages; anything not listed here is left
+// as the hosted project has it. Apply with `supabase config push`.
+{
+  "project_id": "timetracker",
+  "auth": {
+    // Where the hosted app lives (and the local server, for testing).
+    "site_url": "https://pgp2004.github.io/time_tracker/",
+    "additional_redirect_urls": ["http://localhost:3000"],
+    "enable_signup": true,
+    "minimum_password_length": 6,
+    "email": {
+      "enable_signup": true,
+      // Sign up with email + password and start right away; no
+      // confirmation email to wait for.
+      "enable_confirmations": false
+    }
+  }
+}

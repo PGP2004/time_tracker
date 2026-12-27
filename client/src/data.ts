@@ -1,30 +1,41 @@
-// All server state: the typed RPC client, the queries and their
-// cache keys, and the mutations. Components get data and actions
-// from these hooks and never touch the client or cache directly.
+// All server state: calls to the actions, the queries and their cache
+// keys, and the mutations. Components get data and actions from these
+// hooks and never touch the backend or cache directly.
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useMutation,
   useQuery,
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
+import type { Session } from "@supabase/supabase-js";
 import type { z } from "zod";
-// Type-only, so no server code (bun:sqlite etc.) reaches the bundle.
-import type { Actions, Entry } from "../../server/actions";
+import { errorMessage, type Actions, type Entry } from "../../shared/actions";
 import { categoryColor, type SwatchColor } from "../../shared/categories";
+import { hostedActions, supabase } from "./hosted";
 
 export type { Entry };
 
+type Result<K extends keyof Actions> = Awaited<ReturnType<Actions[K]["run"]>>;
+
 /**
- * Calls a server action: POSTs `{ action, args }` to /actions and
- * resolves with its result, or throws an Error carrying the server's
- * `message`. Arguments and results are typed from server/actions.ts.
+ * Calls an action and resolves with its result, or throws an Error
+ * with a user-facing message. Hosted builds run the action right here
+ * against Supabase; otherwise it's a POST to your server's /actions.
  */
 async function call<K extends keyof Actions>(
   action: K,
   args: z.input<Actions[K]["input"]>,
-): Promise<ReturnType<Actions[K]["run"]>> {
+): Promise<Result<K>> {
+  if (hostedActions) {
+    const handler: { handle: (raw: unknown) => Promise<unknown> } = hostedActions[action];
+    try {
+      return narrow<K>(await handler.handle(args));
+    } catch (error) {
+      throw new Error(errorMessage(error));
+    }
+  }
   const res = await fetch("./actions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -38,9 +49,16 @@ async function call<K extends keyof Actions>(
         : `Request failed (${res.status}).`;
     throw new Error(message);
   }
-  // The trust boundary: our own server answered, so its JSON has the
-  // shape its handler returns. This is the only cast on the client.
-  return body as ReturnType<Actions[K]["run"]>;
+  return narrow<K>(body);
+}
+
+/**
+ * The one cast on the client: the value came from action `K`'s own
+ * handler (directly, or as JSON from our server), so it has that
+ * handler's result shape.
+ */
+function narrow<K extends keyof Actions>(result: unknown): Result<K> {
+  return result as Result<K>;
 }
 
 const keys = {
@@ -197,4 +215,49 @@ export function useDeleteCategory(onError: (message: string) => void) {
     onError: (err) => onError(err.message),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.categories }),
   });
+}
+
+// --- Accounts (hosted build only) -------------------------------------
+
+export type Auth =
+  /** Your own server: no accounts. */
+  | { status: "local" }
+  | { status: "loading" }
+  | { status: "signedOut" }
+  | { status: "signedIn"; email: string };
+
+/** Who's signed in. Supabase remembers the session in the browser. */
+export function useAuth(): Auth {
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  if (!supabase) return { status: "local" };
+  if (session === undefined) return { status: "loading" };
+  return session
+    ? { status: "signedIn", email: session.user.email ?? "" }
+    : { status: "signedOut" };
+}
+
+/** Log in, or create an account; throws with a user-facing message. */
+export async function signIn(mode: "login" | "signup", email: string, password: string) {
+  if (!supabase) return;
+  const { data, error } =
+    mode === "login"
+      ? await supabase.auth.signInWithPassword({ email, password })
+      : await supabase.auth.signUp({ email, password });
+  if (error) throw new Error(error.message);
+  if (!data.session) throw new Error("Check your email to confirm, then log in.");
+}
+
+/** Log out and forget the previous person's cached data. */
+export function useSignOut() {
+  const queryClient = useQueryClient();
+  return async () => {
+    await supabase?.auth.signOut();
+    queryClient.clear();
+  };
 }

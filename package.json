@@ -7,9 +7,11 @@
     "start": "bun server/index.ts",
     "build": "bun client/build.mjs",
     "typecheck": "bun x tsc --noEmit -p client/tsconfig.json && bun x tsc --noEmit -p server/tsconfig.json",
-    "test": "bun test"
+    "test": "bun test",
+    "build:hosted": "bun client/build.mjs --hosted"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
     "@tanstack/react-query": "5.100.10",
     "react": "19.2.5",
     "react-dom": "19.2.5",

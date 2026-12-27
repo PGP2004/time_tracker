@@ -9,7 +9,8 @@
 import { existsSync } from "node:fs";
 import { join, normalize, sep } from "node:path";
 import { z } from "zod";
-import { actions, dbPath } from "./actions";
+import { errorMessage, makeActions } from "../shared/actions";
+import { sqliteStore } from "./store";
 
 const distDir = join(import.meta.dir, "..", "client", "dist");
 const port = Number(process.env.PORT ?? 3000);
@@ -19,7 +20,9 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   process.exit(1);
 }
 
-const actionTable: Record<string, { handle: (raw: unknown) => unknown }> = actions;
+const dbPath = process.env.TIME_LOG_DB ?? join(import.meta.dir, "..", "time-log.local.db");
+const actionTable: Record<string, { handle: (raw: unknown) => Promise<unknown> }> =
+  makeActions(sqliteStore(dbPath));
 const requestBody = z.object({ action: z.string(), args: z.unknown().optional() });
 
 async function handleAction(request: Request): Promise<Response> {
@@ -33,15 +36,9 @@ async function handleAction(request: Request): Promise<Response> {
     return Response.json({ message: `Unknown action: ${action}` }, { status: 404 });
   }
   try {
-    return Response.json(handler.handle(args));
+    return Response.json(await handler.handle(args));
   } catch (error) {
-    const message =
-      error instanceof z.ZodError
-        ? (error.issues[0]?.message ?? "Invalid input.")
-        : error instanceof Error
-          ? error.message
-          : "Something went wrong.";
-    return Response.json({ message }, { status: 400 });
+    return Response.json({ message: errorMessage(error) }, { status: 400 });
   }
 }
 

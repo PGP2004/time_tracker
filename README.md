@@ -24,8 +24,16 @@ range), pick a category, add a note. Three views, switched with
 On desktop the panel can be moved (drag the header) and resized
 (drag any edge or corner); it remembers its size and position.
 
-Plain Bun + React + SQLite. Working on it with Claude Code?
-`CLAUDE.md` has the project context and invariants.
+Two ways to use it, from one codebase:
+
+- **Hosted** at <https://pgp2004.github.io/time_tracker/>: sign up
+  with an email and password; your log is saved to your account
+  (Supabase) and follows you to any device.
+- **Your own server**: run it locally with Bun and a SQLite file
+  (below).
+
+Working on it with Claude Code? `CLAUDE.md` has the project context
+and invariants.
 
 ## Run it
 
@@ -84,19 +92,19 @@ Backups are just the SQLite file.
 ## Architecture
 
 ```
-browser ── React client (client/src) ── POST /actions ── server/index.ts ── SQLite
+own server:  browser ── POST /actions ── server/index.ts ── shared/actions ── SQLite
+hosted:      browser ── shared/actions (in the page) ── Supabase (row level security)
 ```
 
 Each file owns one thing:
 
 - `App.tsx` is the shell: which view shows, which day/month it points
   at, and the clock. Each view owns its own UI state.
-- `data.ts` owns all server state: the typed RPC client, queries,
-  cache keys, and mutations (optimistic updates written once).
-  Components never touch the client or cache directly.
-- `server/actions.ts` is the backend contract. `data.ts` imports its
-  `Actions` type (type-only), so client calls are checked against the
-  real zod schemas and return types.
+- `data.ts` owns all backend state: calls to the actions, queries,
+  cache keys, mutations (optimistic updates written once), and
+  sign-in state. Components never touch the backend or cache directly.
+- `shared/actions.ts` is the backend contract: every action, run
+  against a `Store` (SQLite on your server, Supabase when hosted).
 - `shared/categories.ts` holds the category rules both sides use.
 - Dates are local calendar days (`YYYY-MM-DD`) and slots are hours
   0–23 in the viewer's timezone. No timezone conversion anywhere.
@@ -106,32 +114,33 @@ Each file owns one thing:
 ```
 client/
   index.html              app shell
-  build.mjs               client build (Bun.build + Tailwind)
+  build.mjs               client build (--hosted for the Supabase version)
   src/
     main.tsx              React root
-    App.tsx               shell: view switch, day/month cursor, clock
-    data.ts               typed call() to the server + every query/mutation
-    css-vars.d.ts         types for CSS variables set from style props
-    time.ts               date/hour formatting
+    App.tsx               shell: panel, login gate, view switch, clock
+    data.ts               calls to the actions + every query/mutation + auth
+    hosted.ts             which build this is; the Supabase client
+    supabaseStore.ts      the Supabase store
     day.ts                hours, blocks, and the selection rules (pure)
+    time.ts               date/hour formatting
     panelLayout.ts        drag to move/resize the panel (saved locally)
+    css-vars.d.ts         types for CSS variables set from style props
     theme.css             Pixel Code font, syntax colors, animations
-    components/
-      Header.tsx          sticky top block + view toggle
-      DayView.tsx         a day: hour blocks, selection, block logic
-      HourList.tsx        the day's rows
-      SlotPicker.tsx      inline `$ fill …` category/note picker
-      CalendarView.tsx    month grid
-      useDayRangeSelection.ts  tap/drag/double-tap day selection
-      StatsBox.tsx        tqdm stats for the month / selected range
-      SettingsView.tsx    swatch colors + add/delete types
-      term.tsx            shared $ prompt, [buttons], inputs, errors
+    components/           Header, DayView, HourList, SlotPicker,
+                          CalendarView, useDayRangeSelection, StatsBox,
+                          SettingsView, LoginView, term (shared pieces)
     assets/               background.gif, fonts/
 server/
   index.ts                HTTP: static files + POST /actions
-  actions.ts              SQLite schema + every action (zod-validated)
+  store.ts                the SQLite store
 shared/
+  actions.ts              every action (zod-validated) + the Store interface
   categories.ts           types, swatches, default colors, limits
+supabase/
+  migrations/             hosted tables, row level security, functions
+  config.jsonc            the auth settings this app manages
+.github/workflows/
+  pages.yml               build the hosted version and deploy to Pages
 ```
 
 ## Data model and actions

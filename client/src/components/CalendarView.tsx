@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { Entry } from "../data";
 import { fmt, parseDate } from "../time";
 import { Header, type View } from "./Header";
@@ -58,6 +58,10 @@ export function CalendarView({
     clearSelection();
   }
 
+  const split = useCalendarHeight();
+  // Once the divider sets a height, day cells stretch to fill it.
+  const cellShape = split.height === null ? "aspect-square" : "aspect-auto";
+
   const monthName = new Date(year, month, 1).toLocaleDateString(undefined, {
     month: "short",
     year: "numeric",
@@ -81,7 +85,13 @@ export function CalendarView({
         onViewChange={onViewChange}
       />
 
-      <div className="mt-4 flex flex-col border-2 border-[var(--box)] bg-black group-data-[fill]/panel:flex-1">
+      <div
+        ref={split.boxRef}
+        className={`mt-4 flex flex-col border-2 border-[var(--box)] bg-black ${
+          split.height === null ? "group-data-[fill]/panel:flex-1" : "shrink-0"
+        }`}
+        style={split.height === null ? undefined : { height: split.height }}
+      >
         <div
           className="grid grid-cols-7 border-b-2 border-[var(--border)]"
           aria-hidden
@@ -114,7 +124,7 @@ export function CalendarView({
             <div
               key={`blank-${i}`}
               aria-hidden
-              className="aspect-square border-b-2 border-r-2 border-[var(--border)] group-data-[fill]/panel:aspect-auto"
+              className={`${cellShape} border-b-2 border-r-2 border-[var(--border)] group-data-[fill]/panel:aspect-auto`}
             />
           ))}
           {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((dayNum) => {
@@ -174,7 +184,7 @@ export function CalendarView({
                   // click only fires here for keyboard/AT (detail 0).
                   if (e.detail === 0) tapDay(day, e.shiftKey);
                 }}
-                className={`relative flex aspect-square flex-col group-data-[fill]/panel:aspect-auto border-b-2 border-r-2 border-[var(--border)] px-0.5 py-1 text-left transition-colors duration-100 focus-visible:z-20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--syn-yellow)] sm:p-1.5 ${
+                className={`relative flex ${cellShape} flex-col group-data-[fill]/panel:aspect-auto border-b-2 border-r-2 border-[var(--border)] px-0.5 py-1 text-left transition-colors duration-100 focus-visible:z-20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--syn-yellow)] sm:p-1.5 ${
                   // Selected days sit above neighbors so the outline shows.
                   inSelection ? "z-10" : ""
                 }`}
@@ -222,7 +232,19 @@ export function CalendarView({
         </div>
       </div>
 
+      {/* Drag to set the calendar's height; double-click to reset. */}
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize calendar"
+        className="group flex h-3 shrink-0 cursor-ns-resize touch-none items-center"
+        {...split.handleProps}
+      >
+        <div className="h-0.5 w-full bg-[var(--border)] opacity-30 group-hover:bg-[var(--accent)] group-hover:opacity-100" />
+      </div>
+
       <StatsBox
+        fillRest={split.height !== null}
         byDay={byDay}
         selection={selection}
         year={year}
@@ -232,4 +254,44 @@ export function CalendarView({
       />
     </>
   );
+}
+
+// The calendar's height, set by dragging the divider above the stats
+// box and remembered between visits. Null until dragged: the grid keeps
+// square day cells (or fills a set panel height).
+const CALENDAR_HEIGHT_KEY = "time-log:calendar-height";
+const MIN_CALENDAR_PX = 200;
+
+function useCalendarHeight() {
+  const [height, setHeight] = useState<number | null>(() => {
+    const saved = Number(localStorage.getItem(CALENDAR_HEIGHT_KEY));
+    return saved >= MIN_CALENDAR_PX ? saved : null;
+  });
+  useEffect(() => {
+    if (height === null) localStorage.removeItem(CALENDAR_HEIGHT_KEY);
+    else localStorage.setItem(CALENDAR_HEIGHT_KEY, String(height));
+  }, [height]);
+
+  const boxRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ startY: number; startHeight: number } | null>(null);
+  const end = () => {
+    drag.current = null;
+  };
+  const handleProps = {
+    onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
+      const box = boxRef.current;
+      if (e.button !== 0 || !box) return;
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current = { startY: e.clientY, startHeight: box.offsetHeight };
+    },
+    onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+      const d = drag.current;
+      if (d) setHeight(Math.round(Math.max(MIN_CALENDAR_PX, d.startHeight + e.clientY - d.startY)));
+    },
+    onPointerUp: end,
+    onPointerCancel: end,
+    onDoubleClick: () => setHeight(null),
+  };
+  return { height, boxRef, handleProps };
 }

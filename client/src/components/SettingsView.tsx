@@ -4,23 +4,26 @@ import {
   COLOR_SWATCHES,
   sameCategory,
 } from "../../../shared/categories";
-import { useAddCategory, useDeleteCategory, useSetCategoryColor } from "../data";
+import { useAddCategory, useDeleteCategory, useSetCategoryColor, useSignOut } from "../data";
 import { Header, type View } from "./Header";
 import { Alert, NameForm, Prompt, TermButton } from "./term";
 
 type SettingsViewProps = {
   allCategories: string[];
   colorFor: (category: string) => string;
+  /** The signed-in email (hosted build), or null on your own server. */
+  account: string | null;
   view: View;
   onViewChange: (view: View) => void;
 };
 
 // Pick each activity type's box color from the ten swatches, and add
 // or delete types. Deleting only hides a type — its logged hours
-// stay, and re-adding the name brings it back.
+// stay, and re-adding the name brings it back. Hosted: the account.
 export function SettingsView({
   allCategories,
   colorFor,
+  account,
   view,
   onViewChange,
 }: SettingsViewProps) {
@@ -160,7 +163,26 @@ export function SettingsView({
             />
           </div>
         </div>
+        {account !== null && <AccountLine email={account} />}
       </div>
     </>
+  );
+}
+
+/** `$ account you@x [log out]` (hosted build). */
+function AccountLine({ email }: { email: string }) {
+  const signOut = useSignOut();
+  return (
+    <div className="mt-5 border-t-2 border-[var(--border)] pt-3">
+      <p className="flex items-baseline gap-2">
+        <span className="min-w-0 truncate">
+          <Prompt cmd="account" />
+          <span className="text-[var(--syn-green)]">{email}</span>
+        </span>
+        <TermButton onClick={signOut} className="ml-auto px-3 py-1.5 text-[var(--text)]">
+          [log out]
+        </TermButton>
+      </p>
+    </div>
   );
 }

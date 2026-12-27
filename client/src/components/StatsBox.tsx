@@ -5,6 +5,9 @@ import { Prompt } from "./term";
 export type DayRange = { start: string; end: string };
 
 type StatsBoxProps = {
+  /** Take the panel's remaining height (and scroll), when the calendar
+   *  above has a dragged height and the panel a set one. */
+  fillRest: boolean;
   /** Minutes per category, per day, for the shown month. */
   byDay: Map<string, Map<string, number>>;
   /** Selected days, or null for the whole month. */
@@ -24,6 +27,7 @@ export function StatsBox({
   monthName,
   colorFor,
   onShowMonth,
+  fillRest,
 }: StatsBoxProps) {
   const stats = useMemo(() => {
     const totals = new Map<string, number>();
@@ -63,7 +67,9 @@ export function StatsBox({
   return (
     <section
       aria-label={`${label} stats`}
-      className="mt-3 border-2 border-[var(--box)] bg-black px-4 py-3"
+      className={`border-2 border-[var(--box)] bg-black px-4 py-3 ${
+        fillRest ? "group-data-[fill]/panel:min-h-0 group-data-[fill]/panel:flex-1 overflow-y-auto" : ""
+      }`}
     >
       {/* One line: `$ stats --month [total: 21h]` with the month at right,
           or `$ stats --Dec 23–26 [total: 9h]` with [month] at right. */}
