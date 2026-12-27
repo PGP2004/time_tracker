@@ -105,7 +105,12 @@ running `bun run dev` and exercising the UI / `POST /actions`.
 - `client/src/components/CalendarView.tsx` — month grid, drag/tap
   range selection. `StatsBox.tsx` — stats aggregation + tqdm bars.
 - `client/src/components/{Header,HourList,SettingsView}.tsx`.
+- `client/src/components/term.tsx` — shared terminal pieces: `Prompt`
+  (`$ cmd`), `TermButton`, `inputClass`, `Alert`, `NameForm`. Use these
+  instead of re-writing the classes in a view.
 - `client/src/time.ts` — date/hour formatting.
+- `client/src/panelLayout.ts` — drag to move/resize the main panel
+  (desktop), saved in localStorage.
 - `server/index.ts` — HTTP; `server/actions.ts` — DB + actions.
 - `shared/categories.ts` — built-ins, swatches, default colors,
   limits, `sameCategory`. Used by client and server.

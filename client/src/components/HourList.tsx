@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, type RefObject } from "react";
+import { Fragment, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { hourLabel } from "../time";
 import type { Segment } from "./DayView";
 
@@ -36,7 +36,7 @@ export function HourList({
   picker,
 }: HourListProps) {
   return (
-    <div aria-label={`Hours of ${date}`} className="mt-4 flex flex-col gap-1.5">
+    <div aria-label={`Hours of ${date}`} className="mt-4 flex flex-col gap-1.5 group-data-[fill]/panel:flex-1">
       {segments.map((seg) => {
         const selected = pickerOpen && seg.start >= selStart && seg.end <= selEnd;
         const isNow = isToday && currentHour >= seg.start && currentHour <= seg.end;
@@ -48,57 +48,59 @@ export function HourList({
           }
         };
         const entry = seg.entry;
-        const marker = (
-          <span
-            aria-hidden
-            className="flex w-3 shrink-0 items-center justify-center"
-          >
-            {selected ? ">" : ""}
-          </span>
-        );
-        const row = !entry ? (
+        const color = entry ? colorFor(entry.category) : undefined;
+        const label = [
+          entry ? range : hourLabel(seg.start),
+          isNow && "current hour",
+          entry ? entry.category : "empty",
+          entry?.note,
+          selected && "selected",
+        ]
+          .filter(Boolean)
+          .join(", ");
+        const row = (
           <button
             type="button"
             ref={registerRef}
             aria-pressed={selected}
-            aria-label={`${hourLabel(seg.start)}${isNow ? ", current hour" : ""}, empty${selected ? ", selected" : ""}`}
+            aria-label={label}
             onClick={(e) => onTapHour(seg.start, e.shiftKey)}
-            className={`flex h-7 min-h-7 scroll-mb-6 items-center gap-2 border-2 bg-black px-3 text-left text-[var(--text)] ${
-              selected ? "border-[var(--accent)]" : "border-[var(--border)]"
+            // Filled blocks are full rows with the category's color on the
+            // border (selection thickens it); empty hours are thin slivers.
+            // With a set panel height, rows stretch to fill it, each in
+            // proportion to the hours it covers.
+            className={`flex scroll-mb-6 items-center gap-2 border-2 bg-black px-3 text-left text-[var(--text)] group-data-[fill]/panel:grow-[var(--hours)] ${
+              entry
+                ? "min-h-11 py-1.5"
+                : `h-7 min-h-7 ${selected ? "border-[var(--accent)]" : "border-[var(--border)]"}`
             }`}
+            style={
+              {
+                "--hours": seg.end - seg.start + 1,
+                borderColor: color,
+                boxShadow: color && selected ? `inset 0 0 0 3px ${color}` : undefined,
+              } as CSSProperties
+            }
           >
-            {marker}
-            <span>{hourLabel(seg.start)}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            ref={registerRef}
-            aria-pressed={selected}
-            aria-label={`${range}${isNow ? ", current hour" : ""}, ${entry.category}${entry.note ? `, ${entry.note}` : ""}${selected ? ", selected" : ""}`}
-            onClick={(e) => onTapHour(seg.start, e.shiftKey)}
-            className="flex min-h-11 scroll-mb-6 items-center gap-2 border-2 bg-black px-3 py-1.5 text-left text-[var(--text)]"
-            style={{
-              // Only the box wears the category's color; the text
-              // inside stays the normal color. Selection thickens
-              // the border from inside.
-              borderColor: colorFor(entry.category),
-              boxShadow: selected
-                ? `inset 0 0 0 3px ${colorFor(entry.category)}`
-                : undefined,
-            }}
-          >
-            {marker}
-            <span className="min-w-0 flex-1 truncate">
-              <span>{entry.category}</span>
-              {entry.note && (
-                <span>
-                  <span className="text-[var(--dim)]">{" · "}</span>
-                  <span>{entry.note}</span>
-                </span>
-              )}
+            <span aria-hidden className="flex w-3 shrink-0 items-center justify-center">
+              {selected ? ">" : ""}
             </span>
-            <span className="shrink-0">{range}</span>
+            {entry ? (
+              <>
+                <span className="min-w-0 flex-1 truncate">
+                  {entry.category}
+                  {entry.note && (
+                    <>
+                      <span className="text-[var(--dim)]">{" · "}</span>
+                      {entry.note}
+                    </>
+                  )}
+                </span>
+                <span className="shrink-0">{range}</span>
+              </>
+            ) : (
+              <span>{hourLabel(seg.start)}</span>
+            )}
           </button>
         );
         return (

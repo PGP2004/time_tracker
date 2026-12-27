@@ -250,7 +250,7 @@ export function CalendarView({
         onViewChange={onViewChange}
       />
 
-      <div className="mt-4 border-2 border-[var(--box)] bg-black">
+      <div className="mt-4 flex flex-col border-2 border-[var(--box)] bg-black group-data-[fill]/panel:flex-1">
         <div
           className="grid grid-cols-7 border-b-2 border-[var(--border)]"
           aria-hidden
@@ -271,7 +271,7 @@ export function CalendarView({
           // select a range (then can roam vertically). pinch-zoom
           // stays available; double-tap zoom doesn't fight the
           // double-tap-to-open gesture.
-          className={`grid grid-cols-7 select-none [-webkit-touch-callout:none] [touch-action:pan-y_pinch-zoom] ${
+          className={`grid flex-1 auto-rows-[minmax(2.25rem,1fr)] grid-cols-7 select-none [-webkit-touch-callout:none] [touch-action:pan-y_pinch-zoom] ${
             isDragging ? "cursor-grabbing" : "cursor-pointer"
           }`}
           role="group"
@@ -287,7 +287,7 @@ export function CalendarView({
             <div
               key={`blank-${i}`}
               aria-hidden
-              className="aspect-square border-b-2 border-r-2 border-[var(--border)]"
+              className="aspect-square border-b-2 border-r-2 border-[var(--border)] group-data-[fill]/panel:aspect-auto"
             />
           ))}
           {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((dayNum) => {
@@ -347,7 +347,7 @@ export function CalendarView({
                   // click only fires here for keyboard/AT (detail 0).
                   if (e.detail === 0) tapDay(day, e.shiftKey);
                 }}
-                className={`relative flex aspect-square min-h-0 flex-col border-b-2 border-r-2 border-[var(--border)] px-0.5 py-1 text-left transition-colors duration-100 focus-visible:z-20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--syn-yellow)] sm:p-1.5 ${
+                className={`relative flex aspect-square flex-col group-data-[fill]/panel:aspect-auto border-b-2 border-r-2 border-[var(--border)] px-0.5 py-1 text-left transition-colors duration-100 focus-visible:z-20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--syn-yellow)] sm:p-1.5 ${
                   // Uniform fill for the whole selection; today
                   // gets a small dot beside its date instead of a
                   // competing border.

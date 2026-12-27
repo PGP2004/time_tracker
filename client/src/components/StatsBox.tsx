@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fmt, fmtHours, parseDate, shortDate } from "../time";
+import { Prompt } from "./term";
 
 export type DayRange = { start: string; end: string };
 
@@ -59,8 +60,7 @@ export function StatsBox({
           [month]` — or `$ stats --month` with the month at right. */}
       <div className="flex flex-nowrap items-baseline gap-x-2">
         <span className="whitespace-nowrap">
-          <span className="text-[var(--dim)]">{"$ "}</span>
-          <span className="italic text-[var(--syn-purple)]">{"stats "}</span>
+          <Prompt cmd="stats" />
           {selection ? (
             <>
               <span className="text-[var(--syn-yellow)]">--</span>
@@ -118,10 +118,13 @@ export function StatsBox({
                       {percent}%
                     </span>
                     <span className="shrink-0 text-[var(--dim)]">|</span>
-                    <span className="shrink-0" style={{ color: colorFor(row.name) }}>
-                      {bar.filled}
+                    {/* The bar gives way first: if it's wider than the
+                        space left, it's clipped so the totals stay in view. */}
+                    <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
+                      <span style={{ color: colorFor(row.name) }}>{bar.filled}</span>
+                      <span className="text-[var(--dim)]">{bar.empty}</span>
                     </span>
-                    <span className="shrink-0 text-[var(--dim)]">{bar.empty}|</span>
+                    <span className="shrink-0 text-[var(--dim)]">|</span>
                     <span
                       className="shrink-0 text-right text-[var(--syn-yellow)]"
                       style={{ width: `${barCells.rightChars + 1}ch` }}

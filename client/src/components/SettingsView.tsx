@@ -6,6 +6,7 @@ import {
 } from "../../../shared/categories";
 import { useAddCategory, useDeleteCategory, useSetCategoryColor } from "../data";
 import { Header, type View } from "./Header";
+import { Alert, NameForm, Prompt, TermButton } from "./term";
 
 type SettingsViewProps = {
   allCategories: string[];
@@ -61,77 +62,77 @@ export function SettingsView({
       />
       <div className="mt-4 border-2 border-[var(--box)] bg-black px-4 py-3">
         <p>
-          <span className="text-[var(--dim)]">{"$ "}</span>
-          <span className="italic text-[var(--syn-purple)]">{"colors"}</span>
+          <Prompt cmd="colors" />
         </p>
-        {error && (
-          <p role="alert" className="mt-2 text-[var(--red)]">
-            {error}
-          </p>
-        )}
+        {error && <Alert className="mt-2">{error}</Alert>}
         <ul className="mt-3 flex flex-col gap-3">
           {allCategories.map((category) => {
             const current = colorFor(category);
             const open = openCategory === category;
             return (
-              <li key={category}>
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    aria-label={`${category} color`}
-                    onClick={() => setOpenCategory(open ? null : category)}
-                    className="flex min-h-0 min-w-0 items-start gap-2 border-2 px-2.5 py-0.5 text-left text-[var(--text)] active:opacity-60"
-                    style={{ borderColor: current }}
-                  >
-                    <span
-                      aria-hidden
-                      className="mt-[7px] h-2 w-2 shrink-0"
-                      style={{ backgroundColor: current }}
-                    />
-                    <span className="min-w-0 break-words">{category}</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${category} type`}
-                    onClick={() => deleteType.mutate(category)}
-                    className="shrink-0 border-2 border-[var(--border)] px-2 py-0.5 text-[var(--text)] active:text-[var(--accent)]"
-                  >
-                    [delete]
-                  </button>
-                </div>
+              <li
+                key={category}
+                // Open: a box in the type's color around the whole row,
+                // full width. The negative margin keeps the label from
+                // shifting when the border and padding appear.
+                className={open ? "-mx-[14px] border-2 px-3 py-3" : undefined}
+                style={open ? { borderColor: current } : undefined}
+              >
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-label={`${category} settings`}
+                  onClick={() => setOpenCategory(open ? null : category)}
+                  className="flex min-h-0 min-w-0 max-w-full items-start gap-2 border-2 px-2.5 py-0.5 text-left text-[var(--text)] active:opacity-60"
+                  style={{ borderColor: current }}
+                >
+                  <span
+                    aria-hidden
+                    className="mt-[7px] h-2 w-2 shrink-0"
+                    style={{ backgroundColor: current }}
+                  />
+                  <span className="min-w-0 break-words">{category}</span>
+                </button>
                 {open && (
-                  <div
-                    className="mt-2 grid w-fit grid-cols-5 gap-1.5"
-                    role="group"
-                    aria-label={`${category} color`}
-                  >
-                    {COLOR_SWATCHES.map((swatch) => {
-                      const selected = current === swatch.color;
-                      return (
-                        <button
-                          key={swatch.color}
-                          type="button"
-                          aria-label={`Set ${category} color to ${swatch.name}`}
-                          aria-pressed={selected}
-                          onClick={() => {
-                            setError("");
-                            setColor.mutate({ category, color: swatch.color });
-                          }}
-                          className="h-8 min-h-0 w-8 shrink-0 border-2 active:opacity-60"
-                          style={{
-                            backgroundColor: swatch.color,
-                            borderColor: selected
-                              ? "var(--box)"
-                              : "rgba(195, 208, 228, 0.35)",
-                            outline: selected
-                              ? "2px solid var(--box)"
-                              : undefined,
-                            outlineOffset: selected ? "2px" : undefined,
-                          }}
-                        />
-                      );
-                    })}
+                  <div className="mt-3 flex items-start gap-3">
+                    <div
+                      className="grid w-fit grid-cols-5 gap-1.5"
+                      role="group"
+                      aria-label={`${category} color`}
+                    >
+                      {COLOR_SWATCHES.map((swatch) => {
+                        const selected = current === swatch.color;
+                        return (
+                          <button
+                            key={swatch.color}
+                            type="button"
+                            aria-label={`Set ${category} color to ${swatch.name}`}
+                            aria-pressed={selected}
+                            onClick={() => {
+                              setError("");
+                              setColor.mutate({ category, color: swatch.color });
+                            }}
+                            className="h-8 min-h-0 w-8 shrink-0 border-2 active:opacity-60"
+                            style={{
+                              backgroundColor: swatch.color,
+                              borderColor: selected ? "var(--box)" : "rgba(195, 208, 228, 0.35)",
+                              outline: selected ? "2px solid var(--box)" : undefined,
+                              outlineOffset: selected ? "2px" : undefined,
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                    <TermButton
+                      aria-label={`Delete ${category} type`}
+                      onClick={() => {
+                        setOpenCategory(null);
+                        deleteType.mutate(category);
+                      }}
+                      className="ml-auto px-2 py-0.5 text-[var(--text)]"
+                    >
+                      [delete]
+                    </TermButton>
                   </div>
                 )}
               </li>
@@ -140,41 +141,24 @@ export function SettingsView({
         </ul>
         <div className="mt-5 border-t-2 border-[var(--border)] pt-3">
           <p>
-            <span className="text-[var(--dim)]">{"$ "}</span>
-            <span className="italic text-[var(--syn-purple)]">{"types"}</span>
+            <Prompt cmd="types" />
           </p>
-          <form
-            className="mt-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitNewType();
-            }}
-          >
-            <div className="flex gap-1.5">
-              <input
-                maxLength={CATEGORY_MAX}
-                value={newType}
-                aria-label="New activity type"
-                placeholder="new type"
-                onChange={(e) => {
-                  setNewType(e.target.value);
-                  setTypeError("");
-                }}
-                className="min-w-0 flex-1 border-2 border-[var(--border)] bg-black px-2.5 py-2 text-[var(--text)] caret-[var(--accent)] outline-none placeholder:text-[var(--dim)] focus:border-[var(--accent)]"
-              />
-              <button
-                type="submit"
-                className="shrink-0 border-2 border-[var(--border)] bg-black px-4 py-2 text-[var(--text)] active:text-[var(--accent)]"
-              >
-                [add]
-              </button>
-            </div>
-            {typeError && (
-              <p role="alert" className="mt-1.5 text-[var(--red)]">
-                {typeError}
-              </p>
-            )}
-          </form>
+          <div className="mt-2">
+            <NameForm
+              value={newType}
+              onChange={(name) => {
+                setNewType(name);
+                setTypeError("");
+              }}
+              onSubmit={submitNewType}
+              error={typeError}
+              maxLength={CATEGORY_MAX}
+              placeholder="new type"
+              label="New activity type"
+              submitLabel="[add]"
+              textClass="text-[var(--text)]"
+            />
+          </div>
         </div>
       </div>
     </>
