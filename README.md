@@ -7,9 +7,9 @@ range), pick a category, add a note. Three views, switched with
 - **day** — the 24 hours as small boxes (in two columns when the panel
   is wide); a continuous marked stretch compresses into one box, empty
   hours are thin slivers. Tapping an hour opens an inline `$ fill …`
-  picker: choose a category and add a note; it saves when the picker
-  closes (click anywhere outside it), or `[del]` clears. Drag across
-  hours (or shift-click) for a range. The picker's start and end time
+  picker: choose a category and add a note, then `[save]` (closing the
+  picker by clicking outside it saves too), or `[del]` clears. While
+  it's open, tap another hour to stretch the selection to it. The picker's start and end time
   buttons trim half an hour off either end. Selection always snaps to
   whole blocks, so a marked stretch is never cut in half.
 - **calendar** — month grid plus a stats box with tqdm-style

@@ -53,28 +53,28 @@ describe("selection", () => {
   const slots = slotsOf([18, "Work"], [19, "Work"], [20, "Work"], [21, "Work"], [22, "Sleep"], [23, "Sleep"]);
   const segments = buildSegments(slots);
   const start = initialSelection(segments, 0);
-  const tap = (s: Selection, slot: number, extend = false) =>
-    selectionReducer(s, { type: "tap", slot, extend, segments, slots });
+  const tap = (s: Selection, slot: number) =>
+    selectionReducer(s, { type: "tap", slot, segments, slots });
 
   test("tapping a block selects it, opens the picker, and starts from its category", () => {
     expect(tap(start, 20)).toMatchObject({ start: 18, end: 21, open: true, chosen: "Work" });
   });
 
-  test("shift-tapping stretches across, snapping to block bounds", () => {
-    expect(tap(tap(start, 14), 20, true)).toMatchObject({ start: 14, end: 21, open: true });
+  test("tapping another row while open stretches to it, snapping to block bounds", () => {
+    expect(tap(tap(start, 14), 20)).toMatchObject({ start: 14, end: 21, open: true });
+    expect(tap(tap(start, 20), 14)).toMatchObject({ start: 14, end: 21, open: true });
   });
 
-  test("dragging selects from one row to another", () => {
-    const dragged = selectionReducer(start, { type: "range", from: 20, to: 14, segments, slots });
-    expect(dragged).toMatchObject({ start: 14, end: 21, open: true });
+  test("stretching keeps the chosen category and note", () => {
+    const typed = selectionReducer(selectionReducer(tap(start, 14), { type: "choose", category: "Read" }), {
+      type: "note",
+      note: "book",
+    });
+    expect(tap(typed, 20)).toMatchObject({ chosen: "Read", note: "book" });
   });
 
   test("tapping the selected block again closes the picker", () => {
     expect(tap(tap(start, 20), 18).open).toBe(false);
-  });
-
-  test("tapping another block while open opens that one instead", () => {
-    expect(tap(tap(start, 20), 14)).toMatchObject({ start: 14, end: 15, open: true });
   });
 
   test("the start and end buttons each trim half an hour, and undo", () => {
