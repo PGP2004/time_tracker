@@ -195,7 +195,7 @@ function useBarCells(rows: { name: string; minutes: number }[]) {
 // Filled cells, one partial cell for the remainder, dashes for the
 // rest — "▉▉▉▉▌------". Pixel Code has no █, so a full cell is ▉,
 // and the partials are the four block glyphs narrower than it, so a
-// cell fills in fifths. Exported for tests.
+// cell fills in fifths.
 const PARTIALS = ["", "▎", "▍", "▌", "▊"];
 const STEPS = PARTIALS.length;
 

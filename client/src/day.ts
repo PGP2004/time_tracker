@@ -1,5 +1,5 @@
 // A day as data: half-hour slots (0–47), the blocks they form, and the
-// selection. Pure functions only (no React), so they're easy to test.
+// selection. Pure functions only (no React).
 //
 // A block is a run of consecutive half hours with the same category
 // and note; empty time is split into whole hours (or the empty half of
@@ -97,10 +97,8 @@ export type Selection = {
 };
 
 type SelectionAction =
-  /** Tap a row: open its block, or with `extend` (shift) stretch to it. */
-  | { type: "tap"; slot: number; extend: boolean; segments: Segment[]; slots: Slots }
-  /** Drag across rows: select from one to the other. */
-  | { type: "range"; from: number; to: number; segments: Segment[]; slots: Slots }
+  /** Tap a row: open its block, or (picker open) stretch to it. */
+  | { type: "tap"; slot: number; segments: Segment[]; slots: Slots }
   | { type: "note"; note: string }
   | { type: "choose"; category: string }
   | { type: "toggleTrimStart" }
@@ -151,18 +149,15 @@ export function selectionReducer(s: Selection, action: SelectionAction): Selecti
       const end = Math.min(SLOTS_PER_DAY - 1, next | 1); // to the end of that hour
       return { ...s, ...closedFields, start: next, end, focus: next };
     }
-    case "range":
-      return opened(s, action.from, action.to, action.segments, action.slots);
     case "tap": {
-      const { slot, extend, segments, slots } = action;
-      if (extend) {
-        const stretched = opened(s, Math.min(s.start, slot), Math.max(s.end, slot), segments, slots);
-        // Stretching keeps what you'd already chosen and typed.
-        return s.open && s.chosen ? { ...stretched, chosen: s.chosen, note: s.note } : stretched;
-      }
-      // Tapping the open selection closes it; any other row opens that one.
-      if (s.open && slot >= s.start && slot <= s.end) return { ...s, ...closedFields };
-      return opened(s, slot, slot, segments, slots);
+      const { slot, segments, slots } = action;
+      if (!s.open) return opened(s, slot, slot, segments, slots);
+      // Tapping the open selection closes it.
+      if (slot >= s.start && slot <= s.end) return { ...s, ...closedFields };
+      // Tapping another row stretches the selection to it, keeping what
+      // you'd already chosen and typed.
+      const stretched = opened(s, Math.min(s.start, slot), Math.max(s.end, slot), segments, slots);
+      return s.chosen ? { ...stretched, chosen: s.chosen, note: s.note } : stretched;
     }
   }
 }

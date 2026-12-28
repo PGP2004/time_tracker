@@ -18,13 +18,10 @@ bun install
 bun run dev         # build + preview on http://localhost:3000
 bun run build       # build the static site into client/dist/
 bun run typecheck   # strict
-bun test            # unit tests
 ```
 
-Verify changes with `bun run typecheck`, `bun test`, and by running
-`bun run dev` and exercising the UI. Tests cover
-only the tricky pure logic (`day.ts` blocks and selection, the category
-rules in `shared/actions.ts`); skip tests for formatting and visuals.
+Verify changes with `bun run typecheck` and by running `bun run dev`
+and exercising the UI. Don't write or run tests unless asked.
 
 ## Hard rules
 
@@ -92,12 +89,11 @@ rules in `shared/actions.ts`); skip tests for formatting and visuals.
   + note) is one box; empty hours are thin slivers. Selection
   snaps to block bounds — part of a block can never be selected
   or overwritten. The picker opens compact (selection, note,
-  `[select category] [del]`); the category list only drops down on
-  request. No save button: the chosen category and note save when the
-  picker closes — tap the selection again, Escape, or click anywhere
-  outside the picker (tapping another block saves and opens that one) —
-  and only if something changed. Ranges: drag across rows (mouse) or
-  shift-click. The `[start]–[end]` time buttons each trim their end by
+  `[save] [select category] [del]`); the category list only drops down
+  on request. `[save]` saves the chosen category and note; so does
+  closing the picker — tap the selection again, Escape, or click
+  outside it — and only if something changed. Ranges: with the picker
+  open, tapping another row stretches the selection to it (no drag). The `[start]–[end]` time buttons each trim their end by
   half an hour (tap again to undo). Enter in the note adds a line.
 - **Calendar gestures**: tap = select day/range stats,
   double-tap = open day, drag = select range (live highlight,
@@ -126,7 +122,7 @@ rules in `shared/actions.ts`); skip tests for formatting and visuals.
   `style` props (`--hours`, `--header-top`). Add new ones here
   instead of casting.
 - `client/src/day.ts` — pure day logic: slots, blocks, and the
-  selection reducer (tap/stretch/close/advance). Tested in `day.test.ts`.
+  selection reducer (tap/stretch/close/advance).
 - `client/src/components/DayView.tsx` — wires the selection reducer,
   the picker, and `setSlots`. Keyed by date in App, so state resets per day.
 - `client/src/components/SlotPicker.tsx` — owns its own toggles and
@@ -143,8 +139,7 @@ rules in `shared/actions.ts`); skip tests for formatting and visuals.
 - `client/src/time.ts` — date/hour formatting.
 - `client/src/panelLayout.ts` — drag to move/resize the main panel
   (desktop), saved in localStorage.
-- `shared/actions.ts` — every action + the `Store` interface
-  (tested with an in-memory store in `actions.test.ts`).
+- `shared/actions.ts` — every action + the `Store` interface.
 - `client/src/supabase.ts` — the Supabase project: client + actions.
 - `client/src/supabaseStore.ts` — the Supabase store (paged reads,
   rows validated with the shared schemas).

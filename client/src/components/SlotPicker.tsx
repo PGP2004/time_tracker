@@ -27,14 +27,17 @@ type SlotPickerProps = {
   colorFor: (category: string) => string;
   /** Minutes per category already logged on this day. */
   dayTotals: Map<string, number>;
+  /** Save the chosen category and note, and close. */
+  onSave: () => void;
   /** Clear the selection. */
   onDelete: () => void;
 };
 
 // The inline `$ fill …` block under the selected time. Pick a category
 // (it starts as the selection's own, if it has one) and write a note;
-// they save when the picker closes — tap the selection again, press
-// Escape, or click anywhere else. The start and end times are buttons:
+// [save] saves them, and so does closing the picker — tap the selection
+// again, press Escape, or click anywhere else. Tapping other hours
+// stretches the selection to them. The start and end times are buttons:
 // each moves its end in by half an hour (tap again to undo). It opens
 // compact; the category list and custom-type form drop down on request.
 export function SlotPicker({
@@ -53,6 +56,7 @@ export function SlotPicker({
   allCategories,
   colorFor,
   dayTotals,
+  onSave,
   onDelete,
 }: SlotPickerProps) {
   const [categoriesOpen, setCategoriesOpen] = useState(false);
@@ -136,6 +140,13 @@ export function SlotPicker({
         />
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
+        <TermButton
+          disabled={!chosen}
+          onClick={onSave}
+          className="px-3 py-1.5 text-[var(--syn-green)] disabled:opacity-40"
+        >
+          [save]
+        </TermButton>
         <TermButton
           aria-expanded={categoriesOpen}
           onClick={() => {

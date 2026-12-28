@@ -78,30 +78,17 @@ export function DayView({
     dispatch({ type: "advance" });
   }
 
-  /** Save the open selection if its category or note changed. */
-  function saveIfChanged(): boolean {
-    if (!sel.open || !selection.unsaved || !sel.chosen) return false;
-    applyToSelected(sel.chosen);
-    return true;
-  }
-
-  /** Close the picker, saving first if anything changed. */
+  /** Close the picker, saving first if the category or note changed. */
   function closePicker() {
-    if (!saveIfChanged()) dispatch({ type: "close" });
+    if (selection.unsaved && sel.chosen) applyToSelected(sel.chosen);
+    else dispatch({ type: "close" });
   }
 
-  function tapSlot(slot: number, extend: boolean) {
-    const action = { type: "tap", slot, extend, segments, slots } as const;
+  function tapSlot(slot: number) {
+    const action = { type: "tap", slot, segments, slots } as const;
     // Tapping the open selection closes it (and saves).
-    if (sel.open && !selectionReducer(sel, action).open) return closePicker();
-    // Opening another block saves the one you were on first.
-    if (!extend) saveIfChanged();
-    dispatch(action);
-  }
-
-  function dragRange(from: number, to: number, first: boolean) {
-    if (first) saveIfChanged();
-    dispatch({ type: "range", from, to, segments, slots });
+    if (sel.open && !selectionReducer(sel, action).open) closePicker();
+    else dispatch(action);
   }
 
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -167,6 +154,7 @@ export function DayView({
       allCategories={allCategories}
       colorFor={colorFor}
       dayTotals={dayTotals}
+      onSave={closePicker}
       onDelete={() => applyToSelected(null)}
     />
   ) : null;
@@ -212,7 +200,6 @@ export function DayView({
           selStart={sel.start}
           selEnd={sel.end}
           onTapSlot={tapSlot}
-          onDragRange={dragRange}
           colorFor={colorFor}
           rowRefs={rowRefs}
           picker={picker}
