@@ -1,4 +1,4 @@
-import { Fragment, useRef, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { slotLabel } from "../time";
 import { splitAtNoon, type Segment } from "../day";
 
@@ -41,9 +41,22 @@ export function HourList({
   const [am, pm] = splitAtNoon(segments);
 
   // Drag to select a range (mouse). A drag ends with a click on the row
-  // it was released over, which must not also count as a tap.
+  // it was released over, which must not also count as a tap. While
+  // dragging, the picker stays hidden: it sits under the selection's
+  // last row, so it would block dragging further down.
   const drag = useRef<{ from: number; to: number } | null>(null);
   const skipClick = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    if (!dragging) return;
+    // The button may be released anywhere, not just over the list.
+    const end = () => {
+      drag.current = null;
+      setDragging(false);
+    };
+    window.addEventListener("pointerup", end);
+    return () => window.removeEventListener("pointerup", end);
+  }, [dragging]);
   const rowSlot = (target: EventTarget | null) => {
     const row = target instanceof Element ? target.closest<HTMLElement>("[data-slot]") : null;
     return row ? Number(row.dataset.slot) : null;
@@ -63,10 +76,8 @@ export function HourList({
       const first = d.to === d.from;
       d.to = slot;
       skipClick.current = true;
+      setDragging(true);
       onDragRange(d.from, slot, first);
-    },
-    onPointerUp: () => {
-      drag.current = null;
     },
   };
 
@@ -144,7 +155,7 @@ export function HourList({
     return (
       <Fragment key={seg.start}>
         {row}
-        {pickerOpen && selEnd >= seg.start && selEnd <= seg.end ? picker : null}
+        {pickerOpen && !dragging && selEnd >= seg.start && selEnd <= seg.end ? picker : null}
       </Fragment>
     );
   }
