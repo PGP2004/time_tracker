@@ -32,13 +32,13 @@ export function addDays(value: string, days: number): string {
   return dateStr(d);
 }
 
-/** Compact a/p clock: 12a, 9a, 12p, 4p. */
-export function hourLabel(h: number): string {
-  const hour = ((h % 24) + 24) % 24;
-  if (hour === 0) return "12a";
-  if (hour < 12) return `${hour}a`;
-  if (hour === 12) return "12p";
-  return `${hour - 12}p`;
+/** A half-hour slot (0–47; 48 is midnight) as a compact clock: 4p, 4:30p. */
+export function slotLabel(slot: number): string {
+  const hour = Math.floor(slot / 2) % 24;
+  const minutes = slot % 2 === 1 ? ":30" : "";
+  const suffix = hour < 12 ? "a" : "p";
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${h12}${minutes}${suffix}`;
 }
 
 /** "Dec 26", with the year only when it differs from `relativeToYear`. */

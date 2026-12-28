@@ -43,13 +43,16 @@ export function DayView({
   onViewChange,
 }: DayViewProps) {
   const today = dateStr(now);
-  const currentHour = now.getHours();
+  const currentSlot = now.getHours() * 2 + (now.getMinutes() >= 30 ? 1 : 0);
   const slots = useMemo(() => slotsForDay(entries, date), [entries, date]);
   const segments = useMemo(() => buildSegments(slots), [slots]);
 
-  // Opens on the current hour for today, the first empty hour otherwise.
+  // Opens on the current hour for today, the first empty time otherwise.
   const [sel, dispatch] = useReducer(selectionReducer, null, () =>
-    initialSelection(date === today ? currentHour : firstEmptySlot(slots, currentHour)),
+    initialSelection(
+      segments,
+      date === today ? currentSlot : firstEmptySlot(slots, currentSlot),
+    ),
   );
   const selection = describeSelection(sel, slots);
   const [notice, setNotice] = useState("");
@@ -63,29 +66,73 @@ export function DayView({
     return totals;
   }, [entries, date]);
 
+  /** Fill (category) or clear (null) the selection, then move on. */
   function applyToSelected(category: string | null) {
     setNotice("");
     setSlots.mutate({
       date,
-      slots: selection.hours,
+      slots: selection.slots,
       category,
       note: category ? sel.note.trim() : "",
     });
     dispatch({ type: "advance" });
   }
 
+  /** Save the open selection if its category or note changed. */
+  function saveIfChanged(): boolean {
+    if (!sel.open || !selection.unsaved || !sel.chosen) return false;
+    applyToSelected(sel.chosen);
+    return true;
+  }
+
+  /** Close the picker, saving first if anything changed. */
+  function closePicker() {
+    if (!saveIfChanged()) dispatch({ type: "close" });
+  }
+
+  function tapSlot(slot: number, extend: boolean) {
+    const action = { type: "tap", slot, extend, segments, slots } as const;
+    // Tapping the open selection closes it (and saves).
+    if (sel.open && !selectionReducer(sel, action).open) return closePicker();
+    // Opening another block saves the one you were on first.
+    if (!extend) saveIfChanged();
+    dispatch(action);
+  }
+
+  function dragRange(from: number, to: number, first: boolean) {
+    if (first) saveIfChanged();
+    dispatch({ type: "range", from, to, segments, slots });
+  }
+
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const rowRefs = useRef(new Map<number, HTMLButtonElement>());
+
+  // Escape, or a click anywhere outside the picker that isn't on an hour
+  // row (rows handle their own clicks), closes the picker and saves. The
+  // latest closePicker is read via a ref so the listeners don't need
+  // re-adding on every keystroke.
+  const closeRef = useRef(closePicker);
+  closeRef.current = closePicker;
   useEffect(() => {
     if (!sel.open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dispatch({ type: "close" });
+      if (e.key === "Escape") closeRef.current();
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      if (pickerRef.current?.contains(target) || target.closest("[data-slot]")) return;
+      closeRef.current();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointerDown);
+    };
   }, [sel.open]);
 
   // Keep the focused hour in view (instantly on open, smoothly after).
-  const rowRefs = useRef(new Map<number, HTMLButtonElement>());
-  const pickerRef = useRef<HTMLDivElement>(null);
   const firstScroll = useRef(true);
   useEffect(() => {
     const row = rowRefs.current.get(sel.focus);
@@ -103,18 +150,23 @@ export function DayView({
 
   const picker = sel.open ? (
     <SlotPicker
-      // A new selection starts the picker fresh (chosen category included).
+      // A new selection starts the picker's own toggles fresh.
       key={`${sel.start}-${sel.end}`}
       rootRef={pickerRef}
       selectionLabel={selection.label}
-      selectionCategory={selection.category}
+      startLabel={selection.startLabel}
+      endLabel={selection.endLabel}
+      hours={selection.hours}
+      onToggleTrimStart={() => dispatch({ type: "toggleTrimStart" })}
+      onToggleTrimEnd={() => dispatch({ type: "toggleTrimEnd" })}
       selectionFilled={selection.filled}
+      chosen={sel.chosen}
+      onChoose={(category) => dispatch({ type: "choose", category })}
       noteDraft={sel.note}
       onNoteChange={(note) => dispatch({ type: "note", note })}
       allCategories={allCategories}
       colorFor={colorFor}
       dayTotals={dayTotals}
-      onSave={applyToSelected}
       onDelete={() => applyToSelected(null)}
     />
   ) : null;
@@ -155,12 +207,12 @@ export function DayView({
         <HourList
           date={date}
           segments={segments}
-          isToday={date === today}
-          currentHour={currentHour}
+          currentSlot={date === today ? currentSlot : null}
           pickerOpen={sel.open}
           selStart={sel.start}
           selEnd={sel.end}
-          onTapHour={(hour, extend) => dispatch({ type: "tap", hour, extend, segments, slots })}
+          onTapSlot={tapSlot}
+          onDragRange={dragRange}
           colorFor={colorFor}
           rowRefs={rowRefs}
           picker={picker}

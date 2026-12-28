@@ -3,44 +3,58 @@ import { CATEGORY_MAX, NOTE_MAX, sameCategory } from "../../../shared/categories
 import { fmt } from "../time";
 import { inputClass, NameForm, Prompt, TermButton } from "./term";
 
+/** The start/end time buttons: bordered, a little roomier than text. */
+const timeButtonClass = "min-h-0 px-2 py-0.5 text-[var(--syn-yellow)]";
+
 type SlotPickerProps = {
   rootRef: RefObject<HTMLDivElement | null>;
-  /** e.g. "4p" or "9a–3p (6h)" */
+  /** e.g. "4p", "4:30p–5p (0.5h)", or "9a–3p (6h)" */
   selectionLabel: string;
-  /** The selection's category, when the whole selection shares one. */
-  selectionCategory: string | null;
+  /** The selection's start and end times, e.g. "4p" and "5p". */
+  startLabel: string;
+  endLabel: string;
+  hours: number;
+  /** Start half an hour later (or back), end half an hour earlier (or back). */
+  onToggleTrimStart: () => void;
+  onToggleTrimEnd: () => void;
   selectionFilled: boolean;
+  /** The category chosen so far; saved when the picker closes. */
+  chosen: string | null;
+  onChoose: (category: string) => void;
   noteDraft: string;
   onNoteChange: (note: string) => void;
   allCategories: string[];
   colorFor: (category: string) => string;
   /** Minutes per category already logged on this day. */
   dayTotals: Map<string, number>;
-  /** Fill the selection with this category and the note. */
-  onSave: (category: string) => void;
   /** Clear the selection. */
   onDelete: () => void;
 };
 
-// The inline `$ fill …` block under the selected hour. Pick a
-// category (it starts as the selection's own, if it has one), write a
-// note, then [save]. It opens compact; the category list and the
-// custom-type form only drop down on request. It closes by tapping the
-// selected hour again, or Escape.
+// The inline `$ fill …` block under the selected time. Pick a category
+// (it starts as the selection's own, if it has one) and write a note;
+// they save when the picker closes — tap the selection again, press
+// Escape, or click anywhere else. The start and end times are buttons:
+// each moves its end in by half an hour (tap again to undo). It opens
+// compact; the category list and custom-type form drop down on request.
 export function SlotPicker({
   rootRef,
   selectionLabel,
-  selectionCategory,
+  startLabel,
+  endLabel,
+  hours,
+  onToggleTrimStart,
+  onToggleTrimEnd,
   selectionFilled,
+  chosen,
+  onChoose,
   noteDraft,
   onNoteChange,
   allCategories,
   colorFor,
   dayTotals,
-  onSave,
   onDelete,
 }: SlotPickerProps) {
-  const [chosen, setChosen] = useState<string | null>(selectionCategory);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [customName, setCustomName] = useState("");
@@ -62,7 +76,7 @@ export function SlotPicker({
       return;
     }
     // Reuse the existing spelling if this category already exists.
-    setChosen(allCategories.find((c) => sameCategory(c, name)) ?? name);
+    onChoose(allCategories.find((c) => sameCategory(c, name)) ?? name);
     setCustomName("");
     setCustomOpen(false);
   }
@@ -74,9 +88,26 @@ export function SlotPicker({
       aria-label={`Fill ${selectionLabel}`}
       className="scroll-mb-6 border-2 border-[var(--box)] bg-black px-4 pb-4 pt-3"
     >
-      <p>
-        <Prompt cmd="fill" />
-        <span className="text-[var(--syn-yellow)]">{selectionLabel}</span>
+      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <span>
+          <Prompt cmd="fill" />
+        </span>
+        <TermButton
+          aria-label={`Starts ${startLabel}; tap to start half an hour later or earlier`}
+          onClick={onToggleTrimStart}
+          className={timeButtonClass}
+        >
+          {startLabel}
+        </TermButton>
+        <span className="text-[var(--dim)]">–</span>
+        <TermButton
+          aria-label={`Ends ${endLabel}; tap to end half an hour earlier or later`}
+          onClick={onToggleTrimEnd}
+          className={timeButtonClass}
+        >
+          {endLabel}
+        </TermButton>
+        <span className="text-[var(--dim)]">({hours}h)</span>
         {chosen && (
           <span className="text-[var(--text)]">
             <span className="text-[var(--dim)]">{" · "}</span>
@@ -115,13 +146,6 @@ export function SlotPicker({
         >
           {categoriesOpen ? "[hide categories]" : "[select category]"}
         </TermButton>
-        <TermButton
-          disabled={!chosen}
-          onClick={() => chosen && onSave(chosen)}
-          className="px-3 py-1.5 text-[var(--syn-green)] disabled:text-[var(--dim)]"
-        >
-          [save]
-        </TermButton>
         {selectionFilled && (
           <TermButton
             aria-label={`Delete ${selectionLabel}`}
@@ -147,7 +171,7 @@ export function SlotPicker({
                   key={c}
                   type="button"
                   aria-pressed={isChosen}
-                  onClick={() => setChosen(c)}
+                  onClick={() => onChoose(c)}
                   className="inline-flex items-center gap-2 border-2 bg-black px-3 py-1.5 text-[var(--text)] active:opacity-60"
                   // The chosen one's border thickens, like a selected hour block.
                   style={{

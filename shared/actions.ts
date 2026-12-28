@@ -12,6 +12,11 @@ import {
   sameCategory,
 } from "./categories";
 
+/** A day is 48 half-hour slots (0–47). */
+export const SLOTS_PER_DAY = 48;
+export const SLOT_MINUTES = 30;
+const slotField = z.number().int().min(0).max(SLOTS_PER_DAY - 1);
+
 const dateField = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date.");
 const categoryName = (emptyMessage?: string) =>
   z.string().trim().min(1, emptyMessage).max(CATEGORY_MAX);
@@ -23,7 +28,7 @@ export const entrySchema = z.object({
   date: dateField,
   category: categoryField,
   minutes: z.number().int().min(1).max(1440),
-  slot: z.number().int().min(0).max(23).nullable(),
+  slot: slotField.nullable(),
   note: z.string().max(NOTE_MAX),
 });
 export const colorSchema = z.object({ category: categoryField, color: z.string() });
@@ -85,11 +90,11 @@ export function makeActions(store: Store) {
   return {
     listEntries: action(noArgs, async () => ({ entries: await store.entries() })),
 
-    /** Fill (category set) or clear (category null) whole hours of a day. */
+    /** Fill (category set) or clear (category null) half hours (0–47) of a day. */
     setSlots: action(
       z.object({
         date: dateField,
-        slots: z.array(z.number().int().min(0).max(23)).min(1).max(24),
+        slots: z.array(slotField).min(1).max(SLOTS_PER_DAY),
         category: categoryField.nullable(),
         note: z.string().trim().max(NOTE_MAX).default(""),
       }),

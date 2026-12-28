@@ -22,8 +22,9 @@ bun test            # unit tests
 ```
 
 Verify changes with `bun run typecheck`, `bun test`, and by running
-`bun run dev` and exercising the UI. Pure logic
-(`day.ts`, `tqdmBar`, the action rules) should get a test.
+`bun run dev` and exercising the UI. Tests cover
+only the tricky pure logic (`day.ts` blocks and selection, the category
+rules in `shared/actions.ts`); skip tests for formatting and visuals.
 
 ## Hard rules
 
@@ -41,7 +42,7 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
 - **The publishable key in `client/src/supabase.ts` is public by
   design**; row level security is what protects data. Never put the
   secret key or database password in the repo.
-- **Dates are local `YYYY-MM-DD` strings, slots are hours 0–23.**
+- **Dates are local `YYYY-MM-DD` strings, slots are half hours 0–47.**
   No timezone conversion, no UTC dates. `parseDate` appends
   `T00:00:00` on purpose.
 - **Category identity is case-insensitive**; the first-seen
@@ -69,8 +70,7 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
   never on label text.
 - **No instruction/explanation copy in the UI.** No hints, no
   "tap to…" lines, no empty-state essays. Labels are terse
-  terminal syntax: `$ fill 4p`, `[select category]`, `[save]`,
-  `[del]`, `$ stats --Dec 23–26 [total: 9h]`.
+  terminal syntax: `$ fill 4p`, `[select category]`, `[del]`, `$ stats --Dec 23–26 [total: 9h]`.
 - **Header**: title at left with no prefix (`Today Dec 26`,
   `Dec 2026`, `settings`), `[<] [>]` side by side at right; settings
   has no arrows but the same row height.
@@ -92,10 +92,13 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
   + note) is one box; empty hours are thin slivers. Selection
   snaps to block bounds — part of a block can never be selected
   or overwritten. The picker opens compact (selection, note,
-  `[select category] [save] [del]`); the category list only drops
-  down on request. Choosing a category doesn't save — `[save]` does.
-  No close button: tapping the selected hour again (or Escape)
-  closes it. Enter in the note adds a line.
+  `[select category] [del]`); the category list only drops down on
+  request. No save button: the chosen category and note save when the
+  picker closes — tap the selection again, Escape, or click anywhere
+  outside the picker (tapping another block saves and opens that one) —
+  and only if something changed. Ranges: drag across rows (mouse) or
+  shift-click. The `[start]–[end]` time buttons each trim their end by
+  half an hour (tap again to undo). Enter in the note adds a line.
 - **Calendar gestures**: tap = select day/range stats,
   double-tap = open day, drag = select range (live highlight,
   `touch-action: pan-y` so vertical swipes still scroll;

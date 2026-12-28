@@ -1,8 +1,13 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 
 export type View = "day" | "calendar" | "settings";
 
-const VIEWS: View[] = ["day", "calendar", "settings"];
+/**
+ * The views a panel's toggle offers. One panel offers all three; with
+ * two panels, the calendar panel offers calendar/settings and the day
+ * panel none (it's always the day).
+ */
+export const PanelViews = createContext<View[]>(["day", "calendar", "settings"]);
 const navButtonClass = "shrink-0 px-0.5 py-1 leading-none active:opacity-60";
 
 // `[day] calendar settings`: the selected view is blue and bracketed;
@@ -14,9 +19,11 @@ function ViewToggle({
   view: View;
   onViewChange: (view: View) => void;
 }) {
+  const views = useContext(PanelViews);
+  if (views.length < 2) return null;
   return (
     <div className="flex w-full items-center gap-2" role="group" aria-label="View">
-      {VIEWS.map((value) => {
+      {views.map((value) => {
         const selected = view === value;
         return (
           <button

@@ -4,13 +4,14 @@ A dead-simple, terminal-styled time log: tap an hour (or stretch a
 range), pick a category, add a note. Three views, switched with
 `[day] calendar settings`:
 
-- **day** — the 24 hours as small boxes; a continuous marked
-  stretch compresses into one box, empty hours are thin slivers.
-  Tapping an hour opens an inline `$ fill …` picker: choose a
-  category, add a note, `[save]` (or `[del]` to clear). Tapping a
-  second hour stretches the selection across the range; tapping the
-  selection again closes the picker. Selection always snaps to whole
-  blocks, so a marked stretch is never cut in half.
+- **day** — the 24 hours as small boxes (in two columns when the panel
+  is wide); a continuous marked stretch compresses into one box, empty
+  hours are thin slivers. Tapping an hour opens an inline `$ fill …`
+  picker: choose a category and add a note; it saves when the picker
+  closes (click anywhere outside it), or `[del]` clears. Drag across
+  hours (or shift-click) for a range. The picker's start and end time
+  buttons trim half an hour off either end. Selection always snaps to
+  whole blocks, so a marked stretch is never cut in half.
 - **calendar** — month grid plus a stats box with tqdm-style
   per-category bars. Stats default to the whole month
   (`$ stats --month [total: 21h]`); tapping a day switches the box to

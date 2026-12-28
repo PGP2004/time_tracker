@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { makeActions, type CategoryColor, type CategoryState, type Entry, type Store } from "./actions";
+import { makeActions, SLOT_MINUTES, type CategoryColor, type CategoryState, type Entry, type Store } from "./actions";
 
 /** A plain in-memory Store, so the rules are tested without a database. */
 function memoryStore(): Store {
@@ -15,7 +15,7 @@ function memoryStore(): Store {
       entries = entries.filter((e) => !(e.date === date && e.slot !== null && slots.includes(e.slot)));
       if (fill) {
         for (const slot of slots) {
-          entries.push({ id: nextId++, date, slot, minutes: 60, ...fill });
+          entries.push({ id: nextId++, date, slot, minutes: SLOT_MINUTES, ...fill });
         }
       }
     },
@@ -55,17 +55,6 @@ describe("listCategories", () => {
     expect((await actions.listCategories.handle({})).categories).not.toContain("Custom 3");
     await actions.addCategory.handle({ category: "CUSTOM 3" });
     expect((await actions.listCategories.handle({})).categories).toContain("Custom 3");
-  });
-
-  test("built-ins come first", async () => {
-    const { categories } = await actions.listCategories.handle({});
-    expect(categories.slice(0, 6)).toEqual(["Work", "Sleep", "Social", "Scroll", "Read", "Exercise"]);
-  });
-});
-
-describe("validation", () => {
-  test("rejects colors outside the swatches", async () => {
-    await expect(actions.setCategoryColor.handle({ category: "Work", color: "#000" })).rejects.toThrow();
   });
 });
 

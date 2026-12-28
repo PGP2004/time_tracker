@@ -199,7 +199,7 @@ function useBarCells(rows: { name: string; minutes: number }[]) {
 const PARTIALS = ["", "▎", "▍", "▌", "▊"];
 const STEPS = PARTIALS.length;
 
-export function tqdmBar(fraction: number, cells: number): { filled: string; empty: string } {
+function tqdmBar(fraction: number, cells: number): { filled: string; empty: string } {
   const steps = Math.min(
     cells * STEPS,
     Math.max(fraction > 0 ? 1 : 0, Math.round(fraction * cells * STEPS)),

@@ -11,7 +11,7 @@ import {
 } from "@tanstack/react-query";
 import type { Session } from "@supabase/supabase-js";
 import type { z } from "zod";
-import { errorMessage, type Actions, type Entry } from "../../shared/actions";
+import { errorMessage, SLOT_MINUTES, type Actions, type Entry } from "../../shared/actions";
 import { categoryColor, type SwatchColor } from "../../shared/categories";
 import { actions, supabase } from "./supabase";
 
@@ -141,7 +141,7 @@ export function useSetSlots(onError: (message: string) => void) {
         id: --tempId,
         date: vars.date,
         category,
-        minutes: 60,
+        minutes: SLOT_MINUTES,
         note: vars.note,
         slot,
       }));

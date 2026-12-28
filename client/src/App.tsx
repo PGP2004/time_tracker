@@ -2,19 +2,21 @@ import { useEffect, useState } from "react";
 import backgroundGif from "./assets/background.gif";
 import { CalendarView } from "./components/CalendarView";
 import { DayView } from "./components/DayView";
-import type { View } from "./components/Header";
+import { PanelViews, type View } from "./components/Header";
 import { LoginView } from "./components/LoginView";
+import { Panel } from "./components/Panel";
 import { SettingsView } from "./components/SettingsView";
 import { useAuth, useCategories, useColorFor, useEntries } from "./data";
-import { usePanelLayout } from "./panelLayout";
+import { PANEL_WIDTH, useMediaQuery } from "./panelLayout";
 import { dateStr, parseDate } from "./time";
 
-// The shell: the backdrop and the movable panel; inside it, the login
-// screen or (signed in) the log itself.
+/** Wide enough for the calendar and the day side by side. */
+const TWO_PANELS_QUERY = `(min-width: ${PANEL_WIDTH * 2 + 48}px)`;
+
+// The shell: the night-sky backdrop, then the login screen or (signed
+// in) the log, in one panel or two.
 export function App() {
   const auth = useAuth();
-  const panel = usePanelLayout();
-
   return (
     <div className="relative min-h-screen text-[var(--text)]">
       {/* Animated pixel night sky behind everything, kept chunky. */}
@@ -25,42 +27,26 @@ export function App() {
           className="h-full w-full object-cover [image-rendering:pixelated]"
         />
       </div>
-      <main
-        className="relative z-10 mx-auto w-full px-3 pb-4 pt-[env(safe-area-inset-top)] sm:px-4"
-        style={panel.style}
-      >
-        <div
-          ref={panel.frameRef}
-          className="relative mt-3 border-2 border-[var(--box)] bg-black sm:[&_header]:cursor-move sm:[&_header_button]:cursor-pointer"
-          style={panel.frameStyle}
-          {...panel.frameProps}
-        >
-          {/* Desktop only: drag the header to move the panel, an edge or
-              corner to resize it. Double-click to reset. */}
-          {panel.resizeHandles.map((h) => (
-            <div
-              key={h.key}
-              aria-hidden
-              className={`absolute z-20 hidden touch-none hover:bg-[rgba(130,170,255,0.35)] sm:block ${h.className}`}
-              {...h.props}
-            />
-          ))}
-          <div {...panel.bodyProps}>
-            {auth.status === "signedOut" && <LoginView />}
-            {auth.status === "signedIn" && <TimeLog email={auth.email} />}
-          </div>
-        </div>
-      </main>
+      {auth.status === "signedOut" && (
+        <Panel name="main">
+          <LoginView />
+        </Panel>
+      )}
+      {auth.status === "signedIn" && <TimeLog email={auth.email} />}
     </div>
   );
 }
 
 // The log: which view is showing, which day and month they point at,
-// and the clock. Each view owns its own UI state.
+// and the clock. Each view owns its own UI state. On a wide screen the
+// calendar (or settings) and the day get a panel each, and picking a
+// day in the calendar shows it in the day panel; otherwise one panel
+// switches between all three.
 function TimeLog({ email }: { email: string }) {
   const { entries, error, refetch } = useEntries();
   const colorFor = useColorFor();
   const allCategories = useCategories();
+  const twoPanels = useMediaQuery(TWO_PANELS_QUERY);
 
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -69,7 +55,10 @@ function TimeLog({ email }: { email: string }) {
   }, []);
   const today = dateStr(now);
 
+  /** One panel: the view showing. */
   const [view, setView] = useState<View>("day");
+  /** Two panels: what the left panel shows (the right is always the day). */
+  const [sideView, setSideView] = useState<View>("calendar");
   const [date, setDate] = useState(today);
   // At midnight, someone looking at today moves on to the new today.
   const [lastToday, setLastToday] = useState(today);
@@ -82,58 +71,81 @@ function TimeLog({ email }: { email: string }) {
     month: now.getMonth(),
   }));
 
+  /** Show a month in the calendar: the one containing `day`. */
+  function showMonthOf(day: string) {
+    const d = parseDate(day);
+    setMonthCursor({ year: d.getFullYear(), month: d.getMonth() });
+  }
+
   function changeView(next: View) {
-    if (next === "calendar") {
-      const d = parseDate(date);
-      setMonthCursor({ year: d.getFullYear(), month: d.getMonth() });
-    }
+    if (next === "calendar") showMonthOf(date);
     setView(next);
   }
 
-  function openDay(day: string) {
-    setDate(day);
-    setView("day");
-  }
-
-  if (view === "day") {
-    return (
-      <DayView
-        key={date}
-        date={date}
-        now={now}
-        entries={entries}
-        entriesError={error}
-        onRetry={() => refetch()}
-        allCategories={allCategories}
-        colorFor={colorFor}
-        onChangeDate={setDate}
-        view={view}
-        onViewChange={changeView}
-      />
-    );
-  }
-  if (view === "calendar") {
-    return (
-      <CalendarView
-        entries={entries}
-        monthCursor={monthCursor}
-        setMonthCursor={setMonthCursor}
-        today={today}
-        onOpenDay={openDay}
-        onSelectDay={setDate}
-        colorFor={colorFor}
-        view={view}
-        onViewChange={changeView}
-      />
-    );
-  }
-  return (
+  const dayView = (
+    <DayView
+      key={date}
+      date={date}
+      now={now}
+      entries={entries}
+      entriesError={error}
+      onRetry={() => refetch()}
+      allCategories={allCategories}
+      colorFor={colorFor}
+      onChangeDate={(day) => {
+        setDate(day);
+        // With the calendar beside it, keep it on the day's month.
+        if (twoPanels) showMonthOf(day);
+      }}
+      view="day"
+      onViewChange={changeView}
+    />
+  );
+  const calendarView = (onViewChange: (next: View) => void) => (
+    <CalendarView
+      entries={entries}
+      monthCursor={monthCursor}
+      setMonthCursor={setMonthCursor}
+      today={today}
+      onOpenDay={(day) => {
+        setDate(day);
+        if (!twoPanels) setView("day");
+      }}
+      onSelectDay={setDate}
+      colorFor={colorFor}
+      view="calendar"
+      onViewChange={onViewChange}
+    />
+  );
+  const settingsView = (onViewChange: (next: View) => void) => (
     <SettingsView
       allCategories={allCategories}
       colorFor={colorFor}
       account={email}
-      view={view}
-      onViewChange={changeView}
+      view="settings"
+      onViewChange={onViewChange}
     />
+  );
+
+  if (twoPanels) {
+    return (
+      <div className="grid">
+        <PanelViews.Provider value={["calendar", "settings"]}>
+          <Panel name="side" homeX={-PANEL_WIDTH / 2}>
+            {sideView === "settings" ? settingsView(setSideView) : calendarView(setSideView)}
+          </Panel>
+        </PanelViews.Provider>
+        <PanelViews.Provider value={["day"]}>
+          <Panel name="day" homeX={PANEL_WIDTH / 2}>
+            {dayView}
+          </Panel>
+        </PanelViews.Provider>
+      </div>
+    );
+  }
+  return (
+    <Panel name="main">
+      {view === "day" ? dayView : view === "calendar" ? calendarView(changeView) : settingsView(changeView)}
+    </Panel>
   );
 }
