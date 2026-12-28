@@ -1,7 +1,6 @@
 // The backend contract: every action the app can call, each with a zod
 // input schema and a handler. The rules live here and run against a
-// `Store`: Supabase in the app (client/src/supabaseStore.ts), an
-// in-memory one in the tests.
+// `Store` (Supabase: client/src/supabaseStore.ts).
 
 import { z } from "zod";
 import {

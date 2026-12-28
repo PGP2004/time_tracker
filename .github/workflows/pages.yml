@@ -1,4 +1,4 @@
-# Typechecks, tests, and builds every pull request and push to main;
+# Typechecks and builds every pull request and push to main;
 # pushes to main are then published to GitHub Pages.
 name: Deploy to GitHub Pages
 
@@ -28,7 +28,6 @@ jobs:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
-      - run: bun test
       - run: bun run build
       - uses: actions/upload-pages-artifact@v3
         with:

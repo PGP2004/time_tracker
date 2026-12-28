@@ -42,14 +42,13 @@ bun install
 bun run dev        # build, then preview at http://localhost:3000
 bun run build      # build the static site into client/dist/
 bun run typecheck
-bun test           # unit tests (day logic, stats bars, action rules)
 ```
 
 The local preview talks to the same Supabase project as the live
 site, so log in with your real account.
 
 **Deploying** is automatic: every push to `main` runs the typecheck
-and tests, builds, and publishes to GitHub Pages
+and builds, and publishes to GitHub Pages
 (`.github/workflows/pages.yml`).
 
 **Database changes** go in a new file in `supabase/migrations/`,
@@ -74,7 +73,7 @@ Each file owns one thing:
   cache keys, mutations (optimistic updates written once), and
   sign-in state. Components never touch the backend or cache directly.
 - `shared/actions.ts` is the backend contract: every action, run
-  against a `Store` (Supabase in the app, an in-memory one in tests).
+  against a `Store` (Supabase).
 - `shared/categories.ts` holds the category rules both sides use.
 - Dates are local calendar days (`YYYY-MM-DD`) and slots are hours
   0–23 in the viewer's timezone. No timezone conversion anywhere.
@@ -108,7 +107,7 @@ supabase/
   migrations/             tables, row level security, functions
   config.jsonc            the auth settings this app manages
 .github/workflows/
-  pages.yml               test, build, and deploy to GitHub Pages
+  pages.yml               typecheck, build, and deploy to GitHub Pages
 ```
 
 ## Data model and actions

@@ -1,5 +1,5 @@
 // A day as data: half-hour slots (0–47), the blocks they form, and the
-// selection. Pure functions only (no React), so they're easy to test.
+// selection. Pure functions only (no React).
 //
 // A block is a run of consecutive half hours with the same category
 // and note; empty time is split into whole hours (or the empty half of

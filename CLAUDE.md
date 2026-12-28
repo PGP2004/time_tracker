@@ -18,7 +18,6 @@ bun install
 bun run dev         # build + preview on http://localhost:3000
 bun run build       # build the static site into client/dist/
 bun run typecheck   # strict
-bun test            # unit tests
 ```
 
 Verify changes with `bun run typecheck` and by running `bun run dev`
@@ -123,7 +122,7 @@ and exercising the UI. Don't write or run tests unless asked.
   `style` props (`--hours`, `--header-top`). Add new ones here
   instead of casting.
 - `client/src/day.ts` — pure day logic: slots, blocks, and the
-  selection reducer (tap/stretch/close/advance). Tested in `day.test.ts`.
+  selection reducer (tap/stretch/close/advance).
 - `client/src/components/DayView.tsx` — wires the selection reducer,
   the picker, and `setSlots`. Keyed by date in App, so state resets per day.
 - `client/src/components/SlotPicker.tsx` — owns its own toggles and
@@ -140,8 +139,7 @@ and exercising the UI. Don't write or run tests unless asked.
 - `client/src/time.ts` — date/hour formatting.
 - `client/src/panelLayout.ts` — drag to move/resize the main panel
   (desktop), saved in localStorage.
-- `shared/actions.ts` — every action + the `Store` interface
-  (tested with an in-memory store in `actions.test.ts`).
+- `shared/actions.ts` — every action + the `Store` interface.
 - `client/src/supabase.ts` — the Supabase project: client + actions.
 - `client/src/supabaseStore.ts` — the Supabase store (paged reads,
   rows validated with the shared schemas).
