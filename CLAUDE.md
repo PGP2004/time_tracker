@@ -1,10 +1,12 @@
 # Time Log — context for Claude Code
 
 A dead-simple, terminal-styled personal time log. Tap an hour (or
-stretch a range), pick a category, add a note. Plain Bun + React +
-SQLite: `server/index.ts` serves the client bundle and answers
-`POST /actions`; `server/actions.ts` holds the schema and every
-action. See README.md for architecture and the data model.
+stretch a range), pick a category, add a note. A static Bun + React
+site on GitHub Pages (`.github/workflows/pages.yml` deploys every push
+to `main`), one account per person: the actions in `shared/actions.ts`
+run in the browser against Supabase (`client/src/supabaseStore.ts`),
+and row level security keeps each log private. See README.md for
+architecture and the data model.
 
 This file is the invariants — the things that look arbitrary but
 were each asked for specifically. Don't "fix" them.
@@ -13,35 +15,40 @@ were each asked for specifically. Don't "fix" them.
 
 ```sh
 bun install
-bun run dev         # build client + serve on :3000 (127.0.0.1)
-bun run start       # serve existing client/dist
-bun run build       # client build only
-bun run typecheck   # client + server, strict
+bun run dev         # build + preview on http://localhost:3000
+bun run build       # build the static site into client/dist/
+bun run typecheck   # strict
 bun test            # unit tests
 ```
 
 Verify changes with `bun run typecheck`, `bun test`, and by running
-`bun run dev` and exercising the UI / `POST /actions`. Pure logic
-(`day.ts`, `tqdmBar`, server actions) should get a test.
+`bun run dev` and exercising the UI. Tests cover
+only the tricky pure logic (`day.ts` blocks and selection, the category
+rules in `shared/actions.ts`); skip tests for formatting and visuals.
 
 ## Hard rules
 
 - **One backend contract.** Every action lives in
-  `server/actions.ts` as `action(zodSchema, handler)`. The client
-  gets its types from there (`client/src/data.ts`, type-only import —
-  keep it type-only so no server code lands in the bundle).
+  `shared/actions.ts` as `action(zodSchema, handler)`, written against
+  the `Store` interface — never against Supabase directly.
+  A store method is one simple read or write; rules go in the action.
 - **Category rules live in `shared/categories.ts`** — default
   categories, the ten swatches, default colors, the input limits
   (`CATEGORY_MAX` 40, `NOTE_MAX` 200), and `sameCategory`, used by
-  both client and server. Keep it dependency-free.
-- **Schema changes**: edit the `CREATE TABLE IF NOT EXISTS` block
-  in `server/actions.ts`. Existing databases need a manual
-  `ALTER TABLE` (or a small migration step there).
-- **Dates are local `YYYY-MM-DD` strings, slots are hours 0–23.**
+  by the UI and the actions. Keep it dependency-free.
+- **Schema changes**: a new file in `supabase/migrations/` (never
+  edit an applied one), applied with `supabase db push --remote`.
+  Every table needs `user_id` and an "own rows" policy.
+- **The publishable key in `client/src/supabase.ts` is public by
+  design**; row level security is what protects data. Never put the
+  secret key or database password in the repo.
+- **Dates are local `YYYY-MM-DD` strings, slots are half hours 0–47.**
   No timezone conversion, no UTC dates. `parseDate` appends
   `T00:00:00` on purpose.
 - **Category identity is case-insensitive**; the first-seen
-  spelling wins so colors and logged hours keep lining up.
+  spelling wins so colors and logged hours keep lining up. `setSlots`
+  maps a typed name to its existing spelling (`knownSpelling`), and
+  logging hours with a deleted type un-deletes it.
   Deleting a type only hides it (`category_state.hidden`) — its
   hours stay, and re-adding the name restores it.
 
@@ -63,8 +70,7 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
   never on label text.
 - **No instruction/explanation copy in the UI.** No hints, no
   "tap to…" lines, no empty-state essays. Labels are terse
-  terminal syntax: `$ fill 4p`, `[select category]`, `[save]`,
-  `[del]`, `$ stats --Dec 23–26 [total: 9h]`.
+  terminal syntax: `$ fill 4p`, `[select category]`, `[del]`, `$ stats --Dec 23–26 [total: 9h]`.
 - **Header**: title at left with no prefix (`Today Dec 26`,
   `Dec 2026`, `settings`), `[<] [>]` side by side at right; settings
   has no arrows but the same row height.
@@ -86,10 +92,13 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
   + note) is one box; empty hours are thin slivers. Selection
   snaps to block bounds — part of a block can never be selected
   or overwritten. The picker opens compact (selection, note,
-  `[select category] [save] [del]`); the category list only drops
-  down on request. Choosing a category doesn't save — `[save]` does.
-  No close button: tapping the selected hour again (or Escape)
-  closes it. Enter in the note adds a line.
+  `[select category] [del]`); the category list only drops down on
+  request. No save button: the chosen category and note save when the
+  picker closes — tap the selection again, Escape, or click anywhere
+  outside the picker (tapping another block saves and opens that one) —
+  and only if something changed. Ranges: drag across rows (mouse) or
+  shift-click. The `[start]–[end]` time buttons each trim their end by
+  half an hour (tap again to undo). Enter in the note adds a line.
 - **Calendar gestures**: tap = select day/range stats,
   double-tap = open day, drag = select range (live highlight,
   `touch-action: pan-y` so vertical swipes still scroll;
@@ -110,10 +119,9 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
 ## Code map
 
 - `client/src/App.tsx` — shell only: view, day/month cursor, clock.
-- `client/src/data.ts` — `call(action, args)` (typed from the
-  server), queries, mutations, and the shared `optimistic()` helper.
-  All server and cache access goes through here; its one cast is the
-  documented trust boundary on the server's response.
+- `client/src/data.ts` — `call(action, args)`, queries, mutations,
+  the shared `optimistic()` helper, and sign-in state. All backend and
+  cache access goes through here.
 - `client/src/css-vars.d.ts` — types for the CSS variables set from
   `style` props (`--hours`, `--header-top`). Add new ones here
   instead of casting.
@@ -123,8 +131,11 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
   the picker, and `setSlots`. Keyed by date in App, so state resets per day.
 - `client/src/components/SlotPicker.tsx` — owns its own toggles and
   custom-type form; DayView owns the note draft and the selection.
-- `client/src/components/CalendarView.tsx` — month grid; the
-  `useDayRangeSelection.ts` owns tap/drag/double-tap selection. `StatsBox.tsx` — stats aggregation + tqdm bars.
+- `client/src/components/CalendarView.tsx` — month grid and the
+  draggable divider above the stats (`useCalendarHeight`).
+  `useDayRangeSelection.ts` owns tap/drag/double-tap selection;
+  `StatsBox.tsx` the stats aggregation + tqdm bars.
+- `client/src/components/LoginView.tsx` — the `$ login` screen.
 - `client/src/components/{Header,HourList,SettingsView}.tsx`.
 - `client/src/components/term.tsx` — shared terminal pieces: `Prompt`
   (`$ cmd`), `TermButton`, `inputClass`, `Alert`, `NameForm`. Use these
@@ -132,21 +143,32 @@ Verify changes with `bun run typecheck`, `bun test`, and by running
 - `client/src/time.ts` — date/hour formatting.
 - `client/src/panelLayout.ts` — drag to move/resize the main panel
   (desktop), saved in localStorage.
-- `server/index.ts` — HTTP; `server/actions.ts` — DB + actions.
+- `shared/actions.ts` — every action + the `Store` interface
+  (tested with an in-memory store in `actions.test.ts`).
+- `client/src/supabase.ts` — the Supabase project: client + actions.
+- `client/src/supabaseStore.ts` — the Supabase store (paged reads,
+  rows validated with the shared schemas).
+- `supabase/` — migrations and the auth settings this app manages
+  (`config.jsonc` declares only those; `supabase config push`).
 - `shared/categories.ts` — built-ins, swatches, default colors,
-  limits, `sameCategory`. Used by client and server.
+  limits, `sameCategory`.
 
 ## No workarounds
 
 Fix the cause, not the symptom: change a config setting rather than
 code around it, validate untrusted input (requests, localStorage) with
-zod rather than casting, and name magic numbers. Server actions are
-called through `handle(raw)`, which validates, so no casts are needed.
+zod rather than casting, and name magic numbers. Actions are called
+through `handle(raw)`, which validates its input.
 
 ## Gotchas
 
-- The server binds `127.0.0.1` and has **no auth** — don't expose
-  it without putting auth in front (README, "Putting it online").
-- Optimistic updates in App/SettingsView roll back on error and
-  surface the server's `message` — keep new mutations on that
-  pattern.
+- Optimistic updates roll back on error and surface the action's
+  error message, and only the last overlapping save refetches
+  (`optimistic()` in data.ts) — keep new mutations on that pattern.
+- `useAuth` clears the whole query cache whenever the signed-in
+  person changes, inside the auth callback (before React renders the
+  new state). Don't move that into an effect.
+- New database functions: `security invoker`, `search_path = ''`,
+  and execute granted to `authenticated` only.
+- Supabase returns at most 1000 rows per request; `supabaseStore`
+  pages through entries. Keep any new list reads paged.

@@ -1,7 +1,9 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type MouseEvent,
   type PointerEvent,
 } from "react";
@@ -25,8 +27,8 @@ const layoutSchema = z.object({
 });
 type Layout = z.infer<typeof layoutSchema>;
 
-const LAYOUT_KEY = "time-log:panel-layout";
-const DEFAULT_LAYOUT: Layout = { width: 576, height: null, x: 0, y: 0 };
+/** A panel's default width (also how far apart two panels start). */
+export const PANEL_WIDTH = 576;
 // Smallest size where everything still fits: the calendar's stats
 // rows need ~33 characters plus padding, and the header plus a few
 // hour rows need ~320px of height.
@@ -78,18 +80,32 @@ function resize(d: Drag, edges: Edge[], dx: number, dy: number): Layout {
 }
 
 /** The saved layout, if there is a valid one; otherwise the default. */
-function loadLayout(): Layout {
+function loadLayout(key: string, home: Layout): Layout {
   let saved: unknown = null;
   try {
-    saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "null");
+    saved = JSON.parse(localStorage.getItem(key) ?? "null");
   } catch {
     // Not JSON: treat as no saved layout.
   }
   const parsed = layoutSchema.safeParse(saved);
-  return parsed.success ? clampPosition(parsed.data) : DEFAULT_LAYOUT;
+  return parsed.success ? clampPosition(parsed.data) : home;
 }
 
-const isDesktop = () => window.matchMedia("(min-width: 640px)").matches;
+/** Whether a CSS media query matches right now, kept up to date. */
+export function useMediaQuery(query: string): boolean {
+  const media = useMemo(() => window.matchMedia(query), [query]);
+  return useSyncExternalStore(
+    (onChange) => {
+      media.addEventListener("change", onChange);
+      return () => media.removeEventListener("change", onChange);
+    },
+    () => media.matches,
+  );
+}
+
+// Moving and resizing are desktop-only; on smaller screens the panel
+// just fills the screen, whatever layout was saved.
+const useIsDesktop = () => useMediaQuery("(min-width: 640px)");
 
 // Where each resize handle sits, which edges it drags, and its cursor.
 const HANDLES: { edges: Edge[]; className: string }[] = [
@@ -103,14 +119,22 @@ const HANDLES: { edges: Edge[]; className: string }[] = [
   { edges: ["top", "left"], className: "-top-2 -left-2 h-4 w-4 cursor-nwse-resize" },
 ];
 
-export function usePanelLayout() {
-  const [layout, setLayout] = useState(loadLayout);
+/**
+ * One movable, resizable panel. `name` keeps each panel's saved layout
+ * separate; `homeX` is where it sits (relative to centered) by default
+ * and after a double-click reset.
+ */
+export function usePanelLayout(name: string, homeX = 0) {
+  const key = `time-log:panel-layout:${name}`;
+  const home: Layout = { width: PANEL_WIDTH, height: null, x: homeX, y: 0 };
+  const desktop = useIsDesktop();
+  const [layout, setLayout] = useState(() => loadLayout(key, home));
   const frameRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
 
   useEffect(() => {
-    localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
-  }, [layout]);
+    localStorage.setItem(key, JSON.stringify(layout));
+  }, [key, layout]);
 
   function startDrag(e: PointerEvent<HTMLElement>, apply: Drag["apply"]) {
     e.preventDefault();
@@ -142,7 +166,7 @@ export function usePanelLayout() {
   // up here too, so this is the one place a drag is applied.
   const frameProps = {
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      if (e.button === 0 && isDesktop() && onHeader(e)) {
+      if (e.button === 0 && desktop && onHeader(e)) {
         startDrag(e, (d, dx, dy) => ({ ...d.start, x: d.start.x + dx, y: d.start.y + dy }));
       }
     },
@@ -153,7 +177,7 @@ export function usePanelLayout() {
     onPointerUp: endDrag,
     onPointerCancel: endDrag,
     onDoubleClick: (e: MouseEvent<HTMLElement>) => {
-      if (isDesktop() && onHeader(e)) setLayout((l) => ({ ...l, x: 0, y: 0 }));
+      if (desktop && onHeader(e)) setLayout((l) => ({ ...l, x: home.x, y: 0 }));
     },
   };
 
@@ -172,21 +196,20 @@ export function usePanelLayout() {
         setLayout((l) => ({
           ...l,
           ...(edges.includes("left") || edges.includes("right")
-            ? { width: DEFAULT_LAYOUT.width, x: 0 }
+            ? { width: home.width, x: home.x }
             : {}),
           ...(edges.includes("top") || edges.includes("bottom") ? { height: null } : {}),
         })),
     },
   }));
 
-  const fixedHeight = layout.height !== null;
+  const fixedHeight = desktop && layout.height !== null;
 
   return {
     frameRef,
-    style: {
-      maxWidth: layout.width,
-      transform: `translate(${layout.x}px, ${layout.y}px)`,
-    },
+    style: desktop
+      ? { maxWidth: layout.width, transform: `translate(${layout.x}px, ${layout.y}px)` }
+      : undefined,
     frameStyle: fixedHeight ? { height: layout.height ?? undefined } : undefined,
     frameProps,
     resizeHandles,

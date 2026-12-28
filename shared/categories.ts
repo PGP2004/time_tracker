@@ -1,8 +1,9 @@
-// Category rules shared by the client and the server so they can't
-// drift apart: built-in types, swatches, default colors, limits, and
-// case-insensitive identity. Keep this module dependency-free.
+// Category rules shared by the UI and the actions so they can't drift
+// apart: built-in types, swatches, default colors, limits, and
+// case-insensitive identity. Keep this module dependency-free. (The
+// database repeats the limits as checks; see supabase/migrations.)
 
-/** Input length limits, enforced by the server and the client inputs. */
+/** Input length limits: enforced by the actions, the inputs, and the database. */
 export const CATEGORY_MAX = 40;
 export const NOTE_MAX = 200;
 
@@ -18,7 +19,7 @@ export const DEFAULT_CATEGORIES = [
 
 // The ten swatches offered in settings (no color wheel): terminal
 // neon, bright enough to glow as a box border on black, none too
-// dark or pale. The server accepts exactly these values.
+// dark or pale. The actions accept exactly these values.
 export const COLOR_SWATCHES = [
   { name: "red", color: "#f94543" },
   { name: "orange", color: "#ff8a3d" },

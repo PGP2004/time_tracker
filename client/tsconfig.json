@@ -6,5 +6,5 @@
     "types": ["bun", "react", "react-dom"],
     "tsBuildInfoFile": "./.tsbuildinfo.client"
   },
-  "include": ["src/**/*", "../shared/**/*", "../server/**/*"]
+  "include": ["src/**/*", "serve.ts", "../shared/**/*"]
 }
