@@ -18,7 +18,7 @@ type SlotPickerProps = {
   onToggleTrimStart: () => void;
   onToggleTrimEnd: () => void;
   selectionFilled: boolean;
-  /** The category chosen so far; saved when the picker closes. */
+  /** The category chosen so far; saved by [save]. */
   chosen: string | null;
   onChoose: (category: string) => void;
   noteDraft: string;
@@ -35,9 +35,9 @@ type SlotPickerProps = {
 
 // The inline `$ fill …` block under the selected time. Pick a category
 // (it starts as the selection's own, if it has one) and write a note;
-// [save] saves them, and so does closing the picker — tap the selection
-// again, press Escape, or click anywhere else. Tapping other hours
-// stretches the selection to them. The start and end times are buttons:
+// only [save] saves them and only [del] clears. Closing the picker (tap
+// the selection again, Escape, or click anywhere else) discards the
+// draft. Tapping other hours stretches the selection to them. The start and end times are buttons:
 // each moves its end in by half an hour (tap again to undo). It opens
 // compact; the category list and custom-type form drop down on request.
 export function SlotPicker({
