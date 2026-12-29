@@ -90,9 +90,9 @@ and exercising the UI. Don't write or run tests unless asked.
   snaps to block bounds — part of a block can never be selected
   or overwritten. The picker opens compact (selection, note,
   `[save] [select category] [del]`); the category list only drops down
-  on request. `[save]` saves the chosen category and note; so does
-  closing the picker — tap the selection again, Escape, or click
-  outside it — and only if something changed. Ranges: with the picker
+  on request. Only `[save]` saves (the chosen category and
+  note) and only `[del]` clears; closing the picker — tap the selection
+  again, Escape, or click outside it — discards the draft. Ranges: with the picker
   open, tapping another row stretches the selection to it (no drag). The `[start]–[end]` time buttons each trim their end by
   half an hour (tap again to undo). Enter in the note adds a line.
 - **Calendar gestures**: tap = select day/range stats,

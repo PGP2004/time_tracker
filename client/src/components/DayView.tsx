@@ -78,38 +78,27 @@ export function DayView({
     dispatch({ type: "advance" });
   }
 
-  /** Close the picker, saving first if the category or note changed. */
-  function closePicker() {
-    if (selection.unsaved && sel.chosen) applyToSelected(sel.chosen);
-    else dispatch({ type: "close" });
-  }
-
   function tapSlot(slot: number) {
-    const action = { type: "tap", slot, segments, slots } as const;
-    // Tapping the open selection closes it (and saves).
-    if (sel.open && !selectionReducer(sel, action).open) closePicker();
-    else dispatch(action);
+    dispatch({ type: "tap", slot, segments, slots });
   }
 
   const pickerRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef(new Map<number, HTMLButtonElement>());
 
   // Escape, or a click anywhere outside the picker that isn't on an hour
-  // row (rows handle their own clicks), closes the picker and saves. The
-  // latest closePicker is read via a ref so the listeners don't need
-  // re-adding on every keystroke.
-  const closeRef = useRef(closePicker);
-  closeRef.current = closePicker;
+  // row (rows handle their own clicks), closes the picker without
+  // saving. Only [save] and [del] change the log.
   useEffect(() => {
     if (!sel.open) return;
+    const close = () => dispatch({ type: "close" });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeRef.current();
+      if (e.key === "Escape") close();
     };
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target;
       if (!(target instanceof Element)) return;
       if (pickerRef.current?.contains(target) || target.closest("[data-slot]")) return;
-      closeRef.current();
+      close();
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPointerDown);
@@ -154,7 +143,9 @@ export function DayView({
       allCategories={allCategories}
       colorFor={colorFor}
       dayTotals={dayTotals}
-      onSave={closePicker}
+      onSave={() => {
+        if (sel.chosen) applyToSelected(sel.chosen);
+      }}
       onDelete={() => applyToSelected(null)}
     />
   ) : null;

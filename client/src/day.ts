@@ -88,7 +88,7 @@ export type Selection = {
   trimEnd: boolean;
   /** Whether the `$ fill` picker is open. */
   open: boolean;
-  /** The category chosen in the picker (saved when it closes). */
+  /** The category chosen in the picker (saved by [save]). */
   chosen: string | null;
   /** The picker's note draft. */
   note: string;
@@ -181,7 +181,6 @@ export function describeSelection(s: Selection, slots: Slots) {
   const [start, end] = selectedRange(s);
   const covered = Array.from({ length: end - start + 1 }, (_, i) => start + i);
   const first = slots.get(start)?.category;
-  const note = s.note.trim();
   return {
     slots: covered,
     label: rangeLabel(start, end),
@@ -191,12 +190,5 @@ export function describeSelection(s: Selection, slots: Slots) {
     filled: covered.some((slot) => slots.has(slot)),
     /** The category, only when every selected slot shares it. */
     category: first && covered.every((slot) => slots.get(slot)?.category === first) ? first : null,
-    /** Whether closing the picker should save: a category is chosen and
-     *  the selection doesn't already hold exactly that and the note. */
-    unsaved:
-      s.chosen !== null &&
-      !covered.every(
-        (slot) => slots.get(slot)?.category === s.chosen && slots.get(slot)?.note === note,
-      ),
   };
 }
