@@ -118,7 +118,7 @@ export function HourList({
       aria-label={`Hours of ${date}`}
       className="@container mt-4 flex flex-col group-data-[fill]/panel:flex-1"
     >
-      <div className="grid flex-1 gap-x-3 gap-y-1.5 @[34rem]:grid-cols-2">
+      <div className="grid flex-1 grid-cols-1 gap-x-3 gap-y-1.5 @[34rem]:grid-cols-2">
         {[am, pm].map((column, i) => (
           <div key={i === 0 ? "am" : "pm"} className="flex flex-col gap-1.5">
             {column.map(renderSegment)}
